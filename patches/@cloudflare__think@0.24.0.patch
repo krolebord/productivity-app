@@ -1,7 +1,7 @@
-diff --git a/dist/index-DDnny6kt.d.ts b/dist/index-DDnny6kt.d.ts
-index 9275d7380cb7814fac0d3bab5295cb796211d06e..db1573056fcf6ef14c81cf198bba127b53e38cc8 100644
---- a/dist/index-DDnny6kt.d.ts
-+++ b/dist/index-DDnny6kt.d.ts
+diff --git a/dist/index-DIQ9oY1t.d.ts b/dist/index-DIQ9oY1t.d.ts
+index c02e68851a8e1ef6c1578c51afb69bb75b9ea2c1..e767aa6169f580bcd87e722b499ac0c3f25e9346 100644
+--- a/dist/index-DIQ9oY1t.d.ts
++++ b/dist/index-DIQ9oY1t.d.ts
 @@ -2241,6 +2241,13 @@ declare class Think<
    private _pendingInteractionPromise;
    private _interactionApplyTail;
@@ -17,7 +17,7 @@ index 9275d7380cb7814fac0d3bab5295cb796211d06e..db1573056fcf6ef14c81cf198bba127b
    private _deferredResolvedPausesLoad;
    private _submitConcurrency;
 diff --git a/dist/think.js b/dist/think.js
-index 2e357041e740709a12010a2504cb4e4029bc8fc5..b2a962d406b89b34088977f606bd255af0beabd0 100644
+index 94ffcd67a795ee8255dbb8abefeb4c2bfa5dc2b7..32f0360b0644cbd2bd2eeb78e17e378d5605b4b9 100644
 --- a/dist/think.js
 +++ b/dist/think.js
 @@ -1786,6 +1786,15 @@ var Think = class Think extends Agent {
