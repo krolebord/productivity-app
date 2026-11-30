@@ -1,0 +1,71 @@
+diff --git a/dist/tokens-nHAKcN6M.js b/dist/tokens-nHAKcN6M.js
+index 23503b86e1fe710a657d2cf35f68d4d7b6f4f5d9..452e668f1e141f404cc6e5571aec2ee9574774a9 100644
+--- a/dist/tokens-nHAKcN6M.js
++++ b/dist/tokens-nHAKcN6M.js
+@@ -10,13 +10,64 @@ function estimateStringTokens(text) {
+ 	const wordEstimate = text.split(/\s+/).filter(Boolean).length * WORDS_TOKEN_MULTIPLIER;
+ 	return Math.ceil(Math.max(charEstimate, wordEstimate));
+ }
++/** Deepest nesting walked when looking for inline media in a value. */
++const MAX_MEDIA_WALK_DEPTH = 8;
++const ATTACHMENT_POINTER_PREFIX = "attachment:sha256:";
++/**
++* Bytes of the media payload `value` carries in `field`, or `null` when that
++* field holds no payload. Recognizes the same shapes attachment extraction
++* does: a base64 `data:` URL, a base64 `data` string, or a stored pointer.
++*/
++function mediaPayloadBytes(value, field) {
++	const payload = value[field];
++	if (typeof payload !== "string") return null;
++	if (payload.startsWith(ATTACHMENT_POINTER_PREFIX)) {
++		const size = value.sizeBytes ?? value.size;
++		return typeof size === "number" && Number.isFinite(size) ? size : 0;
++	}
++	if (payload.startsWith("data:")) return estimatedDataUrlBytes(payload);
++	if (field === "data") return Math.floor(payload.length * 3 / 4);
++	return null;
++}
++/**
++* Copy of `value` with inline media payloads removed, plus their attachment
++* weight, so media inside tool results counts like a file part rather than by
++* the length of its base64 text.
++*/
++function separateInlineMedia(value) {
++	let mediaTokens = 0;
++	const walk = (entry, depth) => {
++		if (depth > MAX_MEDIA_WALK_DEPTH || entry === null || typeof entry !== "object") return entry;
++		if (Array.isArray(entry)) return entry.map((item) => walk(item, depth + 1));
++		const mediaType = typeof entry.mediaType === "string" ? entry.mediaType : null;
++		if (mediaType && !mediaType.startsWith("text/")) {
++			for (const field of ["url", "data"]) {
++				const bytes = mediaPayloadBytes(entry, field);
++				if (bytes === null) continue;
++				mediaTokens += estimateAttachmentTokens(mediaType, bytes);
++				return {
++					...entry,
++					[field]: ""
++				};
++			}
++		}
++		const next = {};
++		for (const [key, item] of Object.entries(entry)) next[key] = walk(item, depth + 1);
++		return next;
++	};
++	return {
++		value: walk(value, 0),
++		mediaTokens
++	};
++}
+ function estimateUnknownTokens(value) {
+ 	if (value === null || value === void 0) return 0;
+ 	if (typeof value === "string") return estimateStringTokens(value);
++	const { value: stripped, mediaTokens } = separateInlineMedia(value);
+ 	try {
+-		return estimateStringTokens(JSON.stringify(value));
++		return mediaTokens + estimateStringTokens(JSON.stringify(stripped));
+ 	} catch {
+-		return estimateStringTokens(String(value));
++		return mediaTokens + estimateStringTokens(String(stripped));
+ 	}
+ }
+ /** Estimate tokens for messages from their text, reasoning, and tool parts. */
