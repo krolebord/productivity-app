@@ -5,6 +5,7 @@ type TraceOptions = {
   distinctId: string;
   traceId: string;
   sessionId: string;
+  spanName?: string;
 };
 
 type OpenRouterUsage = { cost?: number };
@@ -39,6 +40,7 @@ export function posthogTelemetry(client: PostHog, options: TraceOptions): Teleme
   const base = {
     $ai_trace_id: options.traceId,
     $ai_session_id: options.sessionId,
+    ...(options.spanName ? { $ai_span_name: options.spanName } : {}),
     $ai_lib: "productivity-ai-sdk-telemetry",
     $ai_framework: "vercel",
     $ai_framework_version: "7",

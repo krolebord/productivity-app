@@ -4,10 +4,15 @@ import { posthogTelemetry } from "./posthog-telemetry";
 
 type Captured = { distinctId: string; event: string; properties: Record<string, unknown> };
 
-function setup() {
+function setup(spanName?: string) {
   const captured: Captured[] = [];
   const client = { capture: (event: Captured) => captured.push(event) } as unknown as PostHog;
-  const telemetry = posthogTelemetry(client, { distinctId: "user-1", traceId: "trace-1", sessionId: "conv-1" });
+  const telemetry = posthogTelemetry(client, {
+    distinctId: "user-1",
+    traceId: "trace-1",
+    sessionId: "conv-1",
+    spanName,
+  });
   return { captured, telemetry };
 }
 
@@ -88,5 +93,13 @@ describe("posthogTelemetry", () => {
     expect(typeof capped).toBe("string");
     expect((capped as string).length).toBeLessThan(201_000);
     expect(capped).toMatch(/\[truncated\]$/);
+  });
+
+  it("names the span when given one, so compaction calls are filterable", async () => {
+    const { captured, telemetry } = setup("context-compaction");
+    await telemetry.onLanguageModelCallStart?.(callStart("call-1", [{ role: "user", content: "Summarize" }]) as never);
+    await telemetry.onLanguageModelCallEnd?.(callEnd("call-1") as never);
+
+    expect(captured[0].properties.$ai_span_name).toBe("context-compaction");
   });
 });

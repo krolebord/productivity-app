@@ -208,6 +208,17 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
     return this.posthogClient;
   }
 
+  private telemetry(spanName?: string) {
+    return {
+      integrations: posthogTelemetry(this.getPosthogClient(), {
+        distinctId: this.getUserId(),
+        traceId: crypto.randomUUID(),
+        sessionId: this.getConversationId(),
+        spanName,
+      }),
+    };
+  }
+
   getModel(modelId: AssistantModelId = DEFAULT_ASSISTANT_MODEL, reasoningEffortOverride?: unknown): LanguageModel {
     const openrouter = createOpenRouter({
       apiKey: this.env.OPENROUTER_API_KEY,
@@ -228,13 +239,7 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
     const memories = await this.getMemoriesBlock();
     return {
       model,
-      telemetry: {
-        integrations: posthogTelemetry(this.getPosthogClient(), {
-          distinctId: this.getUserId(),
-          traceId: crypto.randomUUID(),
-          sessionId: this.getConversationId(),
-        }),
-      },
+      telemetry: this.telemetry(),
       ...(memories ? { instructions: `${ctx.system}\n\n${memories}` } : {}),
       stopWhen: () => this.turnBudgetExhausted(),
     };
@@ -261,7 +266,9 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
     const result = await generateText({
       model: this.getModel(modelId, getModelReasoningEfforts(modelId)[0]),
       prompt,
+      telemetry: this.telemetry("context-compaction"),
     });
+    this.ctx.waitUntil(this.getPosthogClient().flush());
     const usage = (
       result.providerMetadata as { openrouter?: { usage?: { cost?: number; totalTokens?: number } } } | undefined
     )?.openrouter?.usage;
