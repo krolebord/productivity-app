@@ -46,6 +46,7 @@ import { MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES, uploadTotalBytes } from "@productiv
 import { conversationTitle } from "@productivity/core/conversation-list";
 import {
   deleteConversation as deleteConversationRow,
+  setConversationReasoningEffort,
   useConversationMessages,
   useConversations,
 } from "@productivity/core/data/conversations";
@@ -852,7 +853,7 @@ function ReasoningEffortSelect({
           <Brain className="size-3.5 shrink-0" />
           <span className="truncate">{formatReasoningEffortLabel(effort)}</span>
         </TooltipTrigger>
-        <TooltipContent side="bottom">Reasoning effort is fixed once the conversation starts</TooltipContent>
+        <TooltipContent side="bottom">Reasoning effort can be changed once the message is sent</TooltipContent>
       </Tooltip>
     );
   }
@@ -1120,6 +1121,7 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
     });
   }, [conversation, messages.length]);
 
+  const db = useDb();
   const preferredModel = useAssistantStore((s) => s.model);
   const setPreferredModel = useAssistantStore((s) => s.setModel);
   const preferredReasoningEffort = useAssistantStore((s) => s.reasoningEffort);
@@ -1127,14 +1129,15 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
   const model = conversation
     ? resolveAssistantModelId(conversation.model)
     : (preferredModel ?? DEFAULT_ASSISTANT_MODEL);
-  const reasoningEffort = displayedReasoningEffort(model, conversation?.reasoningEffort, preferredReasoningEffort);
+  const reasoningEffort = displayedReasoningEffort(model, conversation, preferredReasoningEffort);
 
   function selectModel(next: AssistantModelId) {
     setPreferredModel(next);
   }
 
   function selectReasoningEffort(next: AssistantReasoningEffort) {
-    setPreferredReasoningEffort(next);
+    if (conversation) setConversationReasoningEffort(db.db, conversation.id, next);
+    else setPreferredReasoningEffort(next);
   }
 
   const isRunning = conversation?.turnStatus === "running";
@@ -1145,6 +1148,7 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
   const isWorking = lockHolding || isRunning;
   const canStop = isRunning || (lockHolding && conversation !== null);
   const locked = conversation !== null || submitLock != null;
+  const effortLocked = conversation === null && submitLock != null;
   const turnError = conversation?.turnStatus === "error" ? conversation.turnError : "";
   function warmAgent() {
     if (!isWorking) warmAssistantAgent(conversationId);
@@ -1198,7 +1202,16 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
     };
 
     if (conversation) {
-      submitTurn.mutate({ conversationId, turnId: lock.messageId, text, files }, { onSuccess, onError });
+      submitTurn.mutate(
+        {
+          conversationId,
+          turnId: lock.messageId,
+          text,
+          reasoningEffort: conversation.reasoningEffort ?? undefined,
+          files,
+        },
+        { onSuccess, onError },
+      );
     } else {
       startConversation.mutate(
         {
@@ -1379,7 +1392,7 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
                 <ReasoningEffortSelect
                   effort={reasoningEffort}
                   efforts={getModelReasoningEfforts(model)}
-                  locked={locked}
+                  locked={effortLocked}
                   onSelect={selectReasoningEffort}
                 />
               )}

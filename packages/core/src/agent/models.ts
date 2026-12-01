@@ -138,7 +138,7 @@ export function formatReasoningEffortLabel(effort: AssistantReasoningEffort): st
   }
 }
 
-/** Effort sent when starting a conversation: the user's preference, or null when the model has no toggle. */
+/** Effort stored on a conversation: the chosen one, or null when the model has no toggle. */
 export function preferredConversationReasoningEffort(
   modelId: AssistantModelId,
   preferred: unknown,
@@ -148,16 +148,16 @@ export function preferredConversationReasoningEffort(
 }
 
 /**
- * Effort the composer shows: a started conversation's own effort, else the user's preference,
- * falling back to the catalog default.
+ * Effort the composer shows, which is what the next turn runs at: a started conversation's own
+ * effort, else the user's preference, falling back to the catalog default.
  */
 export function displayedReasoningEffort(
   modelId: AssistantModelId,
-  conversationEffort: string | null | undefined,
+  conversation: { reasoningEffort: string | null } | null | undefined,
   preferred: unknown,
 ): AssistantReasoningEffort {
   return (
-    resolveAssistantReasoningEffort(modelId, conversationEffort ?? preferred) ??
+    resolveAssistantReasoningEffort(modelId, conversation ? conversation.reasoningEffort : preferred) ??
     getAssistantModel(modelId)?.reasoningEffort ??
     "medium"
   );

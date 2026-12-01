@@ -59,6 +59,7 @@ const submitTurn = api.submitTurn
     const result = await agent.submitTurn({
       turnId: input.turnId,
       text: input.text,
+      reasoningEffort: input.reasoningEffort,
       files: await workspaceUploadsFromFiles(input.files),
     });
     if (result.error) {

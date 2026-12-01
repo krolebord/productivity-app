@@ -64,7 +64,7 @@ const MODEL_OPTIONS = ASSISTANT_MODELS_BY_PRICE.map((model) => ({
   descriptionAccessory: <ModelIntelligenceScore score={model.intelligenceScore} />,
 }));
 
-/** A compact trigger in the row above the composer; static once the conversation has started. */
+/** A compact trigger in the row above the composer; static while `locked`. */
 function PickerTrigger({
   icon,
   label,
@@ -153,7 +153,7 @@ export function ReasoningEffortPicker({
         icon="activity"
         label={formatReasoningEffortLabel(effort)}
         locked={locked}
-        lockedMessage="Reasoning effort is fixed once the conversation starts."
+        lockedMessage="Reasoning effort can be changed once the message is sent."
         accessibilityLabel="Reasoning effort"
         onPress={() => setOpen(true)}
       />

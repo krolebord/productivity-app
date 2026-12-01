@@ -1,5 +1,6 @@
 import type { Kysely } from "kysely";
 import { useCallback, useState } from "react";
+import type { AssistantReasoningEffort } from "../agent/models";
 import { conversationLastReadCatchUp } from "../conversation-list";
 import { type UserDbDatabase, useDb, useDbQuery } from "../user-db/db-context";
 import type { UserDb } from "../user-db/migrations";
@@ -152,4 +153,13 @@ export function deleteConversation(db: UserDbDatabase, id: string) {
 /** Pin metadata does not change activity or read receipts. */
 export function setConversationPinned(db: UserDbDatabase, id: string, pinned: boolean) {
   db.executeKysely((q) => q.updateTable("conversation").set({ pinned }).where("id", "=", id));
+}
+
+/** Applies from the conversation's next turn; leaves activity and read receipts alone. */
+export function setConversationReasoningEffort(
+  db: UserDbDatabase,
+  id: string,
+  reasoningEffort: AssistantReasoningEffort,
+) {
+  db.executeKysely((q) => q.updateTable("conversation").set({ reasoningEffort }).where("id", "=", id));
 }

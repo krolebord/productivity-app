@@ -18,6 +18,7 @@ import { conversationTitle, summarizeConversationActivity } from "@productivity/
 import {
   catchUpConversationLastRead,
   setConversationPinned,
+  setConversationReasoningEffort,
   useConversationMessageExists,
   useConversations,
   useConversationTail,
@@ -294,7 +295,7 @@ function Chat({
   const model = conversation
     ? resolveAssistantModelId(conversation.model)
     : (preferredModel ?? DEFAULT_ASSISTANT_MODEL);
-  const reasoningEffort = displayedReasoningEffort(model, conversation?.reasoningEffort, preferredReasoningEffort);
+  const reasoningEffort = displayedReasoningEffort(model, conversation, preferredReasoningEffort);
   const isRunning = conversation?.turnStatus === "running";
   const isLockHolding = (lock: SubmitLock | undefined) =>
     isSubmitLockHolding({
@@ -310,6 +311,7 @@ function Chat({
   const isWorking = lockHolding || isRunning;
   const canStop = isRunning || (lockHolding && conversation !== null);
   const locked = conversation !== null || submitLock != null;
+  const effortLocked = conversation === null && submitLock != null;
   const turnError = conversation?.turnStatus === "error" ? conversation.turnError : "";
 
   // Drop the lock once the turn has moved past it, so the next send starts clean.
@@ -396,7 +398,13 @@ function Chat({
     const uploads = sentFiles.map(toUploadFile);
     const { error, data } = await safe(
       conversation
-        ? api.assistant.submitTurn({ conversationId, turnId: lock.messageId, text, files: uploads })
+        ? api.assistant.submitTurn({
+            conversationId,
+            turnId: lock.messageId,
+            text,
+            reasoningEffort: conversation.reasoningEffort ?? undefined,
+            files: uploads,
+          })
         : api.assistant.startConversation({
             conversationId,
             turnId: lock.messageId,
@@ -522,8 +530,12 @@ function Chat({
               <ReasoningEffortPicker
                 effort={reasoningEffort}
                 efforts={getModelReasoningEfforts(model)}
-                locked={locked}
-                onSelect={(next: AssistantReasoningEffort) => setPreference("assistantReasoningEffort", next)}
+                locked={effortLocked}
+                onSelect={(next: AssistantReasoningEffort) =>
+                  conversation
+                    ? setConversationReasoningEffort(db.db, conversation.id, next)
+                    : setPreference("assistantReasoningEffort", next)
+                }
               />
             )}
           </View>

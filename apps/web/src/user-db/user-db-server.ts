@@ -364,10 +364,14 @@ export class UserDbServer extends Server<Env> {
     return conversation;
   }
 
-  /** Appends the user message at the next seq and marks the turn running. An empty title leaves it unchanged. */
+  /**
+   * Appends the user message at the next seq and marks the turn running. An empty title and a
+   * null reasoningEffort leave those unchanged.
+   */
   async appendUserTurn(input: {
     message: Omit<ConversationMessageSnapshot, "seq">;
     title: string;
+    reasoningEffort: string | null;
   }): Promise<{ seq: number }> {
     const { conversationId } = input.message;
     const seq = this.getMaxConversationMessageSeq(conversationId) + 1;
@@ -376,6 +380,7 @@ export class UserDbServer extends Server<Env> {
       turnStatus: "running",
       turnError: "",
       ...(input.title ? { title: input.title } : {}),
+      ...(input.reasoningEffort ? { reasoningEffort: input.reasoningEffort } : {}),
     });
     return { seq };
   }

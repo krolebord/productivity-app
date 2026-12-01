@@ -80,8 +80,12 @@ describe("reasoning effort", () => {
   });
 
   it("shows the conversation's own effort over the preference", () => {
-    expect(displayedReasoningEffort(selectable, "low", "medium")).toBe("low");
+    expect(displayedReasoningEffort(selectable, { reasoningEffort: "low" }, "medium")).toBe("low");
     expect(displayedReasoningEffort(selectable, null, "medium")).toBe("medium");
     expect(displayedReasoningEffort(selectable, null, null)).toBe("high");
+  });
+
+  it("shows the catalog default for a started conversation without its own effort", () => {
+    expect(displayedReasoningEffort(selectable, { reasoningEffort: null }, "low")).toBe("high");
   });
 });

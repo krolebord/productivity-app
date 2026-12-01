@@ -23,6 +23,7 @@ import {
   type AssistantReasoningEffort,
   DEFAULT_ASSISTANT_MODEL,
   getModelReasoningEfforts,
+  preferredConversationReasoningEffort,
   resolveAssistantModelId,
   resolveAssistantReasoningEffort,
 } from "@productivity/core/agent/models";
@@ -531,17 +532,39 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
   async submitTurn(input: {
     turnId: string;
     text: string;
+    reasoningEffort?: string;
     files?: WorkspaceUploadInput[];
   }): Promise<{ accepted: boolean; error?: undefined } | { accepted?: undefined; error: AssistantTurnError }> {
     const stub = await this.getUserDbStub();
     const conversation = await stub.getConversation(this.getConversationId());
-    return this.enqueueTurn(stub, conversation, { ...input, files: input.files ?? [] }, false);
+    // Sent with the turn so it applies even when the client's own write hasn't synced yet.
+    const reasoningEffort =
+      conversation && input.reasoningEffort !== undefined
+        ? preferredConversationReasoningEffort(resolveAssistantModelId(conversation.model), input.reasoningEffort)
+        : null;
+    return this.enqueueTurn(
+      stub,
+      conversation,
+      {
+        turnId: input.turnId,
+        text: input.text,
+        files: input.files ?? [],
+        reasoningEffort: reasoningEffort !== conversation?.reasoningEffort ? reasoningEffort : null,
+      },
+      false,
+    );
   }
 
   private async enqueueTurn(
     stub: DurableObjectStub<UserDbServer>,
     conversation: ConversationItem | null,
-    input: { turnId: string; text: string; files: WorkspaceUploadInput[] },
+    input: {
+      turnId: string;
+      text: string;
+      files: WorkspaceUploadInput[];
+      /** Set on the conversation along with the turn; null leaves it unchanged. */
+      reasoningEffort?: AssistantReasoningEffort | null;
+    },
     allowRunning: boolean,
   ): Promise<{ accepted: boolean; error?: undefined } | { accepted?: undefined; error: AssistantTurnError }> {
     const conversationId = this.getConversationId();
@@ -594,6 +617,7 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
         createdAt: Date.now(),
       },
       title,
+      reasoningEffort: input.reasoningEffort ?? null,
     });
     this.turnNextSeq = seq + 1;
     this.setState({ ...this.state, nextSeq: this.turnNextSeq });

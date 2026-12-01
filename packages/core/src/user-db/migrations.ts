@@ -631,7 +631,11 @@ export const syncDbSchema = defineSyncSchema({
           .default(null)
           .describe("Client read receipt. Null means none: never unread. Unread when a receipt is behind updatedAt."),
         model: t.text().nullable().default(null).describe("Fixed after the first message."),
-        reasoningEffort: t.text().nullable().default(null).describe("Fixed after the first message."),
+        reasoningEffort: t
+          .text()
+          .nullable()
+          .default(null)
+          .describe("Applies from the next turn; may change between turns."),
         totalCost: t.real().default(0).describe("Cumulative cost in USD."),
         totalTokens: t.integer().default(0),
         contextTokens: t

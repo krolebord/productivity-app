@@ -154,6 +154,8 @@ export const apiContract = {
             conversationId: z.string().min(1),
             turnId: z.string().min(1),
             text: z.string(),
+            /** The conversation's effort as the client shows it; omitted by clients from before it could change. */
+            reasoningEffort: z.string().refine(isAssistantReasoningEffort, "Unknown reasoning effort.").optional(),
             files: turnFilesInput,
           })
           .refine(hasTurnContent, { message: "Message is empty." }),
