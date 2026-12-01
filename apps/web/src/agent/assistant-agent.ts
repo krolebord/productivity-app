@@ -225,9 +225,12 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
       apiKey: this.env.OPENROUTER_API_KEY,
     });
     const reasoningEffort = resolveAssistantReasoningEffort(modelId, reasoningEffortOverride);
+    const conversationId = this.getConversationId();
     return openrouter.chat(modelId, {
       usage: { include: true },
       ...(reasoningEffort ? { reasoning: { effort: reasoningEffort } } : {}),
+      // OpenRouter routes a session_id to one provider, so a chat's steps keep hitting its prompt cache.
+      extraBody: { session_id: conversationId, prompt_cache_key: conversationId },
     });
   }
 
