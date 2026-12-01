@@ -1,9 +1,8 @@
 import {
   type AssistantModelId,
   type AssistantReasoningEffort,
-  DEFAULT_ASSISTANT_MODEL,
   isAssistantReasoningEffort,
-  resolveSelectableAssistantModelId,
+  savedAssistantModelChoice,
 } from "@productivity/core/agent/models";
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
@@ -22,20 +21,21 @@ type Preferences = {
   defaultHome: DefaultHome;
   /** The saved→device timezone pair the user chose to keep, so it isn't offered again. */
   dismissedTimeZoneMismatch: string;
-  /** Model and effort for new chats, as the web's assistant store keeps them; null effort = catalog default. */
-  assistantModel: AssistantModelId;
+  /** Model and effort for new chats, as the web's assistant store keeps them; null = catalog default. */
+  assistantModel: AssistantModelId | null;
   assistantReasoningEffort: AssistantReasoningEffort | null;
   /** The chat the assistant reopens on, which may be an unsent draft's id. */
   assistantConversationId: string | null;
 };
 
 const STORAGE_KEY = "preferences";
+const STORAGE_VERSION = 1;
 
 const DEFAULTS: Preferences = {
   theme: "system",
   defaultHome: "today",
   dismissedTimeZoneMismatch: "",
-  assistantModel: DEFAULT_ASSISTANT_MODEL,
+  assistantModel: null,
   assistantReasoningEffort: null,
   assistantConversationId: null,
 };
@@ -44,13 +44,13 @@ function read(): Preferences {
   try {
     const raw = SecureStore.getItem(STORAGE_KEY);
     if (!raw) return DEFAULTS;
-    const parsed = JSON.parse(raw) as Partial<Preferences>;
+    const parsed = JSON.parse(raw) as Partial<Preferences> & { version?: number };
     return {
       theme: parsed.theme === "light" || parsed.theme === "dark" ? parsed.theme : "system",
       defaultHome: parsed.defaultHome === "finances" ? "finances" : "today",
       dismissedTimeZoneMismatch:
         typeof parsed.dismissedTimeZoneMismatch === "string" ? parsed.dismissedTimeZoneMismatch : "",
-      assistantModel: resolveSelectableAssistantModelId(parsed.assistantModel),
+      assistantModel: savedAssistantModelChoice(parsed.assistantModel, (parsed.version ?? 0) < 1),
       assistantReasoningEffort: isAssistantReasoningEffort(parsed.assistantReasoningEffort)
         ? parsed.assistantReasoningEffort
         : null,
@@ -78,7 +78,7 @@ export function setPreference<K extends keyof Preferences>(key: K, value: Prefer
   preferences = { ...preferences, [key]: value };
   if (key === "theme") Uniwind.setTheme(value as ThemePreference);
   try {
-    SecureStore.setItem(STORAGE_KEY, JSON.stringify(preferences));
+    SecureStore.setItem(STORAGE_KEY, JSON.stringify({ ...preferences, version: STORAGE_VERSION }));
   } catch {
     // Still applies for this session; it just won't survive a restart.
   }

@@ -9,7 +9,17 @@ import {
   preferredConversationReasoningEffort,
   resolveAssistantModelId,
   resolveSelectableAssistantModelId,
+  SELECTABLE_ASSISTANT_MODELS,
+  savedAssistantModelChoice,
 } from "./models";
+
+describe("default model", () => {
+  it("is Muse Ember at high effort, with Muse Spark still selectable", () => {
+    expect(DEFAULT_ASSISTANT_MODEL).toBe("meta/muse-ember");
+    expect(displayedReasoningEffort(DEFAULT_ASSISTANT_MODEL, null, null)).toBe("high");
+    expect(SELECTABLE_ASSISTANT_MODELS.map((model) => model.id)).toContain("meta/muse-spark-1.3-contributor");
+  });
+});
 
 describe("resolveAssistantModelId", () => {
   it("keeps catalog ids", () => {
@@ -32,6 +42,21 @@ describe("resolveSelectableAssistantModelId", () => {
     expect(resolveSelectableAssistantModelId("openai/gpt-6.1-terra")).toBe("openai/gpt-6.1-terra");
     expect(resolveSelectableAssistantModelId("deepseek/deepseek-v4.1-flash")).toBe(DEFAULT_ASSISTANT_MODEL);
     expect(resolveSelectableAssistantModelId("stealth/ox-alpha")).toBe(DEFAULT_ASSISTANT_MODEL);
+  });
+});
+
+describe("savedAssistantModelChoice", () => {
+  it("keeps explicit selectable choices and drops hidden or unknown ids", () => {
+    expect(savedAssistantModelChoice("openai/gpt-6.1-terra")).toBe("openai/gpt-6.1-terra");
+    expect(savedAssistantModelChoice("meta/muse-spark-1.3-contributor")).toBe("meta/muse-spark-1.3-contributor");
+    expect(savedAssistantModelChoice("deepseek/deepseek-v4.1-flash")).toBeNull();
+    expect(savedAssistantModelChoice("nope")).toBeNull();
+    expect(savedAssistantModelChoice(null)).toBeNull();
+  });
+
+  it("treats a legacy save of the old default as no choice", () => {
+    expect(savedAssistantModelChoice("meta/muse-spark-1.3-contributor", true)).toBeNull();
+    expect(savedAssistantModelChoice("openai/gpt-6.1-terra", true)).toBe("openai/gpt-6.1-terra");
   });
 });
 

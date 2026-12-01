@@ -2,9 +2,8 @@ import { appendToDraft } from "@productivity/core/agent/attach";
 import {
   type AssistantModelId,
   type AssistantReasoningEffort,
-  DEFAULT_ASSISTANT_MODEL,
   isAssistantReasoningEffort,
-  resolveSelectableAssistantModelId,
+  savedAssistantModelChoice,
 } from "@productivity/core/agent/models";
 import { omitSubmitLock, type SubmitLock } from "@productivity/core/submit-lock";
 import { create } from "zustand";
@@ -26,7 +25,8 @@ interface AssistantStore {
    * have synced. Not persisted.
    */
   submitLocks: Record<string, SubmitLock>;
-  model: AssistantModelId;
+  /** Model for new chats; null means the catalog default. */
+  model: AssistantModelId | null;
   /** Preferred reasoning effort for GPT-5.6; null means use the model catalog default. */
   reasoningEffort: AssistantReasoningEffort | null;
   /**
@@ -68,7 +68,7 @@ export const useAssistantStore = create<AssistantStore>()(
       activeConversationId: null,
       showConversationList: false,
       submitLocks: {},
-      model: DEFAULT_ASSISTANT_MODEL,
+      model: null,
       reasoningEffort: null,
       inputDraft: "",
       composerFocusNonce: 0,
@@ -103,6 +103,13 @@ export const useAssistantStore = create<AssistantStore>()(
     }),
     {
       name: "productivity-assistant",
+      version: 1,
+      migrate: (persisted, version) => {
+        const state = (persisted ?? {}) as PersistedAssistantState;
+        return (
+          version < 1 ? { ...state, model: savedAssistantModelChoice(state.model, true) } : state
+        ) as AssistantStore;
+      },
       partialize: (state) => ({
         activePanel: state.activePanel,
         activeConversationId: state.activeConversationId,
@@ -123,7 +130,7 @@ export const useAssistantStore = create<AssistantStore>()(
           ...state,
           showConversationList: false,
           submitLocks: {},
-          model: resolveSelectableAssistantModelId(state.model),
+          model: savedAssistantModelChoice(state.model),
           reasoningEffort: isAssistantReasoningEffort(state.reasoningEffort) ? state.reasoningEffort : null,
         };
       },

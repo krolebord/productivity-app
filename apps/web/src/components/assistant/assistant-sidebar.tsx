@@ -14,6 +14,7 @@ import {
   type AssistantModelId,
   type AssistantModelInputModality,
   type AssistantReasoningEffort,
+  DEFAULT_ASSISTANT_MODEL,
   displayedReasoningEffort,
   formatReasoningEffortLabel,
   getAssistantModel,
@@ -1123,7 +1124,9 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
   const setPreferredModel = useAssistantStore((s) => s.setModel);
   const preferredReasoningEffort = useAssistantStore((s) => s.reasoningEffort);
   const setPreferredReasoningEffort = useAssistantStore((s) => s.setReasoningEffort);
-  const model = conversation ? resolveAssistantModelId(conversation.model) : preferredModel;
+  const model = conversation
+    ? resolveAssistantModelId(conversation.model)
+    : (preferredModel ?? DEFAULT_ASSISTANT_MODEL);
   const reasoningEffort = displayedReasoningEffort(model, conversation?.reasoningEffort, preferredReasoningEffort);
 
   function selectModel(next: AssistantModelId) {

@@ -74,6 +74,17 @@ export function resolveSelectableAssistantModelId(value: unknown): AssistantMode
   return getAssistantModel(id)?.selectable === false ? DEFAULT_ASSISTANT_MODEL : id;
 }
 
+/**
+ * A saved new-chat model choice, or null to follow the default. Hidden and unknown ids are dropped.
+ * Saves made before the choice could be null hold the then-default Muse Spark whether or not the
+ * user picked it, so `legacy` reads drop it too.
+ */
+export function savedAssistantModelChoice(value: unknown, legacy = false): AssistantModelId | null {
+  if (legacy && value === "meta/muse-spark-1.3-contributor") return null;
+  const model = typeof value === "string" ? getAssistantModel(value) : undefined;
+  return model && model.selectable !== false ? model.id : null;
+}
+
 export function getAssistantModel(id: string): AssistantModel | undefined {
   const canonical = ASSISTANT_MODEL_ALIAS_TO_ID.get(id) ?? id;
   return ASSISTANT_MODELS_BY_ID.get(canonical);

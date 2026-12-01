@@ -6,6 +6,7 @@ import { formatCost } from "@productivity/core/agent/format";
 import {
   type AssistantModelId,
   type AssistantReasoningEffort,
+  DEFAULT_ASSISTANT_MODEL,
   displayedReasoningEffort,
   getModelReasoningEfforts,
   modelSupportsSelectableReasoning,
@@ -290,7 +291,9 @@ function Chat({
 
   const lockMessageSynced = useConversationMessageExists(submitLock?.messageId);
 
-  const model = conversation ? resolveAssistantModelId(conversation.model) : preferredModel;
+  const model = conversation
+    ? resolveAssistantModelId(conversation.model)
+    : (preferredModel ?? DEFAULT_ASSISTANT_MODEL);
   const reasoningEffort = displayedReasoningEffort(model, conversation?.reasoningEffort, preferredReasoningEffort);
   const isRunning = conversation?.turnStatus === "running";
   const isLockHolding = (lock: SubmitLock | undefined) =>
