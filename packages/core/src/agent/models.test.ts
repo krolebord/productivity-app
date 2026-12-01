@@ -14,10 +14,10 @@ import {
 } from "./models";
 
 describe("default model", () => {
-  it("is Muse Ember at high effort, with Muse Spark still selectable", () => {
-    expect(DEFAULT_ASSISTANT_MODEL).toBe("meta/muse-ember");
-    expect(displayedReasoningEffort(DEFAULT_ASSISTANT_MODEL, null, null)).toBe("high");
-    expect(SELECTABLE_ASSISTANT_MODELS.map((model) => model.id)).toContain("meta/muse-spark-1.3-contributor");
+  it("is Muse Spark at medium effort, with Muse Ember still selectable", () => {
+    expect(DEFAULT_ASSISTANT_MODEL).toBe("meta/muse-spark-1.3-contributor");
+    expect(displayedReasoningEffort(DEFAULT_ASSISTANT_MODEL, null, null)).toBe("medium");
+    expect(SELECTABLE_ASSISTANT_MODELS.map((model) => model.id)).toContain("meta/muse-ember");
   });
 });
 

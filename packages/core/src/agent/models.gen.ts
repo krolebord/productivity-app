@@ -4,6 +4,28 @@ import type { AssistantModel, AssistantModelId } from "./models";
 
 export const ASSISTANT_MODELS = [
   {
+    id: "meta/muse-spark-1.3-contributor",
+    label: "Muse Spark 1.3",
+    inputModalities: [
+      "text",
+      "image",
+      "file",
+      "video"
+    ],
+    pricing: {
+      inputPerMillion: 0.1,
+      outputPerMillion: 0.2,
+      cacheReadPerMillion: 0.002
+    },
+    supportedReasoningEfforts: [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+    ],
+    reasoningEffort: "medium"
+  },
+  {
     id: "meta/muse-ember",
     label: "Muse Ember",
     inputModalities: [
@@ -17,28 +39,6 @@ export const ASSISTANT_MODELS = [
       inputPerMillion: 0.1,
       outputPerMillion: 0.5,
       cacheReadPerMillion: 0.004
-    },
-    supportedReasoningEfforts: [
-      "low",
-      "medium",
-      "high",
-      "xhigh"
-    ],
-    reasoningEffort: "high"
-  },
-  {
-    id: "meta/muse-spark-1.3-contributor",
-    label: "Muse Spark 1.3",
-    inputModalities: [
-      "text",
-      "image",
-      "file",
-      "video"
-    ],
-    pricing: {
-      inputPerMillion: 0.1,
-      outputPerMillion: 0.2,
-      cacheReadPerMillion: 0.002
     },
     supportedReasoningEfforts: [
       "low",
@@ -471,4 +471,4 @@ export const ASSISTANT_MODELS = [
   }
 ] satisfies AssistantModel[];
 
-export const DEFAULT_ASSISTANT_MODEL: AssistantModelId = "meta/muse-ember";
+export const DEFAULT_ASSISTANT_MODEL: AssistantModelId = "meta/muse-spark-1.3-contributor";

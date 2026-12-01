@@ -31,8 +31,8 @@ export type SupportedModel = {
 };
 
 export const SUPPORTED_MODELS = [
-  { id: "meta/muse-ember", name: "Muse Ember", default: true, reasoningEffort: "high" },
-  { id: "meta/muse-spark-1.3-contributor", name: "Muse Spark 1.3" },
+  { id: "meta/muse-spark-1.3-contributor", name: "Muse Spark 1.3", default: true },
+  { id: "meta/muse-ember", name: "Muse Ember", reasoningEffort: "medium" },
   { id: "anthropic/claude-haiku-5.5", name: "Claude Haiku 5.5" },
   { id: "openai/gpt-6.1-terra", name: "GPT-6.1 Terra" },
   // Legacy — kept resolvable for existing conversations, hidden from the picker.
