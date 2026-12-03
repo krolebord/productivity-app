@@ -46,6 +46,7 @@ import {
   conversationTitleFromTurnText,
   projectionRowsFromStep,
   projectionRowsFromUiMessages,
+  sentAtPrompt,
   userTurnModelText,
 } from "./conversation-projection";
 import { copyLegacyShellWorkspace } from "./legacy-workspace";
@@ -594,7 +595,7 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
     const uploaded = await this.writeTurnUploads(input.turnId, input.files);
     const prompt = input.text.trim();
     const storedText = prompt;
-    const modelText = userTurnModelText(prompt, uploaded);
+    const now = Date.now();
 
     const title = conversation.title.trim()
       ? ""
@@ -606,7 +607,7 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
     // Persist the user row and turnStatus before submitMessages. That call commits the
     // submission and may drain it from a schedule(0) alarm that interleaves with these
     // cross-DO writes. Re-submitting the same turnId upserts the row.
-    const { seq } = await stub.appendUserTurn({
+    const { seq, timeZone } = await stub.appendUserTurn({
       message: {
         id: input.turnId,
         conversationId,
@@ -617,13 +618,15 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
         toolCallId: "",
         toolState: "",
         data: conversationTurnFilesData(uploaded),
-        createdAt: Date.now(),
+        createdAt: now,
       },
       title,
       reasoningEffort: input.reasoningEffort ?? null,
     });
     this.turnNextSeq = seq + 1;
     this.setState({ ...this.state, nextSeq: this.turnNextSeq });
+
+    const modelText = userTurnModelText(prompt, uploaded, sentAtPrompt(now, timeZone));
 
     try {
       const submission = await this.submitMessages(
@@ -800,6 +803,7 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
       "You are the built-in assistant of a personal productivity app with notes, accounts, and transactions.",
       "Help the user think through their notes, finances, and plans.",
       "The user's data lives in a synced SQLite database. Use the getDbSchema tool to learn how it is structured before reasoning about the user's data.",
+      "The app ends each user message with when it was sent, in the user's time zone; the user did not type it. Use it for today's date, relative dates, and dates given without a year or time zone.",
       "The user can attach specific rows to a message as `@<table>:<id>` reference tokens (e.g. `@item:abc123` for a note, `@account:abc123`, `@transaction_entry:abc123`). Treat each as an explicit reference to that row; query the matching table by id with queryDb to load it before reasoning about it.",
       "Use mutateDb for requested changes to notes, accounts, transactions, or other synced data. Query first when updating or deleting existing rows. For create events, omit ids; mutateDb generates them and returns createdIds.",
       "For multi-step analysis or coordinated changes, use the execute tool to write JavaScript that calls tools.getDbSchema(), tools.queryDb(), and tools.mutateDb().",

@@ -162,13 +162,11 @@ export class UserDbServer extends Server<Env> {
   }
 
   initTimeZone(timeZone: string): { timeZone: string } {
-    const [row] = this.syncDb.executeKysely((q) =>
-      q.selectFrom("dashboard_settings").select("timeZone").where("id", "=", DASHBOARD_SETTINGS_ID),
-    ).rows;
-    if (row?.timeZone) return { timeZone: row.timeZone };
+    const saved = this.getTimeZone();
+    if (saved) return { timeZone: saved };
 
     const now = Date.now();
-    if (row) {
+    if (saved !== undefined) {
       this.syncDb.applyEvent({
         type: "item-updated",
         dataset: "_dashboard_settings",
@@ -372,7 +370,7 @@ export class UserDbServer extends Server<Env> {
     message: Omit<ConversationMessageSnapshot, "seq">;
     title: string;
     reasoningEffort: string | null;
-  }): Promise<{ seq: number }> {
+  }): Promise<{ seq: number; timeZone: string }> {
     const { conversationId } = input.message;
     const seq = this.getMaxConversationMessageSeq(conversationId) + 1;
     await this.upsertConversationMessages([{ ...input.message, seq }]);
@@ -382,7 +380,15 @@ export class UserDbServer extends Server<Env> {
       ...(input.title ? { title: input.title } : {}),
       ...(input.reasoningEffort ? { reasoningEffort: input.reasoningEffort } : {}),
     });
-    return { seq };
+    return { seq, timeZone: this.getTimeZone() ?? "" };
+  }
+
+  /** Undefined when the settings row does not exist yet. */
+  private getTimeZone(): string | undefined {
+    const [row] = this.syncDb.executeKysely((q) =>
+      q.selectFrom("dashboard_settings").select("timeZone").where("id", "=", DASHBOARD_SETTINGS_ID),
+    ).rows;
+    return row?.timeZone;
   }
 
   // Raw base table, not the CRDT view: tombstones keep their seq, so a deleted message

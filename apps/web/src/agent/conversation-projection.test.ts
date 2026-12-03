@@ -6,6 +6,7 @@ import {
   conversationTitleFromTurnText,
   projectionRowsFromStep,
   projectionRowsFromUiMessages,
+  sentAtPrompt,
   textProjectionId,
   toolProjectionId,
   userTurnModelText,
@@ -49,30 +50,51 @@ describe("conversationTitleFromTurnText", () => {
 describe("userTurnModelText", () => {
   it("keeps the prompt and appends workspace paths for the model", () => {
     expect(
-      userTurnModelText("Chart this", [
-        { filename: "data.csv", mediaType: "text/csv", size: 4, path: "/uploads/t1/00-data.csv" },
-      ]),
+      userTurnModelText(
+        "Chart this",
+        [{ filename: "data.csv", mediaType: "text/csv", size: 4, path: "/uploads/t1/00-data.csv" }],
+        "Sent Wed 2026-12-02 21:40 (Europe/Kyiv)",
+      ),
     ).toBe(
       [
         "Chart this",
         "",
         "Uploaded files are available in the agent workspace:",
         "- data.csv: /uploads/t1/00-data.csv (text/csv, 4 bytes)",
+        "",
+        "Sent Wed 2026-12-02 21:40 (Europe/Kyiv)",
       ].join("\n"),
     );
   });
 
-  it("is only the workspace listing when the prompt is empty", () => {
+  it("skips an empty prompt", () => {
     expect(
-      userTurnModelText("  ", [
-        { filename: "report.csv", mediaType: "text/csv", size: 12, path: "/uploads/t1/00-report.csv" },
-      ]),
+      userTurnModelText(
+        "  ",
+        [{ filename: "report.csv", mediaType: "text/csv", size: 12, path: "/uploads/t1/00-report.csv" }],
+        "Sent Wed 2026-12-02 21:40 (Europe/Kyiv)",
+      ),
     ).toBe(
       [
         "Uploaded files are available in the agent workspace:",
         "- report.csv: /uploads/t1/00-report.csv (text/csv, 12 bytes)",
+        "",
+        "Sent Wed 2026-12-02 21:40 (Europe/Kyiv)",
       ].join("\n"),
     );
+  });
+});
+
+describe("sentAtPrompt", () => {
+  const now = Date.UTC(2026, 11, 2, 23, 30);
+
+  it("gives the local weekday, date and time", () => {
+    expect(sentAtPrompt(now, "Europe/Kyiv")).toBe("Sent Thu 2026-12-03 01:30 (Europe/Kyiv)");
+    expect(sentAtPrompt(now, "America/New_York")).toBe("Sent Wed 2026-12-02 18:30 (America/New_York)");
+  });
+
+  it("falls back to UTC when the zone is unknown", () => {
+    expect(sentAtPrompt(now, "")).toBe("Sent Wed 2026-12-02 23:30 (UTC; the user's time zone is unknown)");
   });
 });
 

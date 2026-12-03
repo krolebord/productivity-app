@@ -1,5 +1,6 @@
 import type { StepContext } from "@cloudflare/think";
 import type { ConversationTurnFile } from "@productivity/core/agent/conversation-files";
+import { dateKeyInZone, isValidTimeZone, timeInZone } from "@productivity/core/time-zone";
 import { getToolName, isToolUIPart, type UIMessage } from "ai";
 
 export type ConversationMessageSnapshot = {
@@ -26,8 +27,15 @@ export function workspaceFilesPrompt(files: readonly ConversationTurnFile[]): st
   ].join("\n");
 }
 
-export function userTurnModelText(text: string, files: readonly ConversationTurnFile[]): string {
-  return [text.trim(), workspaceFilesPrompt(files)].filter(Boolean).join("\n\n");
+export function sentAtPrompt(now: number, timeZone: string): string {
+  const zone = isValidTimeZone(timeZone) ? timeZone : "UTC";
+  const weekday = new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "short" }).format(now);
+  const label = zone === timeZone ? zone : "UTC; the user's time zone is unknown";
+  return `Sent ${weekday} ${dateKeyInZone(now, zone)} ${timeInZone(now, zone)} (${label})`;
+}
+
+export function userTurnModelText(text: string, files: readonly ConversationTurnFile[], sentAt: string): string {
+  return [text.trim(), workspaceFilesPrompt(files), sentAt].filter(Boolean).join("\n\n");
 }
 
 export function toolProjectionId(sessionMessageId: string, toolCallId: string) {
