@@ -248,12 +248,11 @@ function TransactionDialogContent({ amountInputRef }: { amountInputRef: RefObjec
   });
 
   const existingTransaction = useTransaction(transactionId);
-  const accounts = useAccountChoices([
-    existingTransaction?.accountId,
-    existingTransaction?.counterpartyAccountId,
-    draft?.accountId,
-    draft?.counterpartyAccountId,
-  ]);
+  const accounts = useAccountChoices([existingTransaction?.accountId, existingTransaction?.counterpartyAccountId]);
+  const offered = (accountId: string | undefined) =>
+    accounts.some((account) => account.id === accountId) ? accountId : undefined;
+  const draftAccountId = offered(draft?.accountId);
+  const draftCounterpartyAccountId = offered(draft?.counterpartyAccountId);
   const categories = useRecentTransactionCategories();
 
   const importanceRows = useCategoryImportanceCounts();
@@ -263,14 +262,14 @@ function TransactionDialogContent({ amountInputRef }: { amountInputRef: RefObjec
   const selectedType = (existing?.type ?? draft?.type ?? "expense") as TransactionType;
   const fallbackAccountId = accounts[0]?.id ?? "";
   const fallbackTransferAccountId =
-    accounts.find((account) => account.id !== (draft?.accountId ?? fallbackAccountId))?.id ?? "";
+    accounts.find((account) => account.id !== (draftAccountId ?? fallbackAccountId))?.id ?? "";
   const [showNotes, setShowNotes] = useState(Boolean(existing?.notes));
 
   const form = useAppForm({
     validationLogic: createDynamicValidationLogic(),
     validators: dynamicZodValidators(createTransactionFormSchema(accounts.length)),
     defaultValues: {
-      accountId: existing?.accountId ?? draft?.accountId ?? fallbackAccountId,
+      accountId: existing?.accountId ?? draftAccountId ?? fallbackAccountId,
       amount: existing
         ? existing.type === "adjustment"
           ? String(existing.amount)
@@ -278,8 +277,7 @@ function TransactionDialogContent({ amountInputRef }: { amountInputRef: RefObjec
         : "",
       category: existing?.category ?? "",
       importance: existing?.importance ?? "",
-      counterpartyAccountId:
-        existing?.counterpartyAccountId ?? draft?.counterpartyAccountId ?? fallbackTransferAccountId,
+      counterpartyAccountId: existing?.counterpartyAccountId ?? draftCounterpartyAccountId ?? fallbackTransferAccountId,
       counterpartyAmount: existing ? String(Math.abs(Number(existing.counterpartyAmount ?? 0))) : "",
       effectiveAt: formatDateTimeLocal(existing?.effectiveAt ?? Date.now()),
       notes: existing?.notes ?? "",

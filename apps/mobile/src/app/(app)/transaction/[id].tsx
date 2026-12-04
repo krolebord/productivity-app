@@ -80,7 +80,7 @@ export default function TransactionScreen() {
   const router = useRouter();
   const isNew = id === "new";
   const existing = useTransaction(isNew ? null : id);
-  const accounts = useAccountChoices([existing?.accountId, existing?.counterpartyAccountId, accountId]);
+  const accounts = useAccountChoices([existing?.accountId, existing?.counterpartyAccountId]);
 
   if (!isNew && !existing) {
     return (
@@ -101,7 +101,7 @@ export default function TransactionScreen() {
   return (
     <TransactionForm
       existing={existing}
-      defaultAccountId={accountId || accounts[0]?.id || ""}
+      defaultAccountId={accounts.find((account) => account.id === accountId)?.id ?? accounts[0]?.id ?? ""}
       defaultType={
         (TRANSACTION_TYPES as readonly string[]).includes(type ?? "") ? (type as TransactionType) : "expense"
       }
@@ -191,7 +191,7 @@ function TransactionForm({
   const router = useRouter();
   const assistantEnabled = useAssistantEnabled();
   const ask = useAskAssistant();
-  const accounts = useAccountChoices([existing?.accountId, existing?.counterpartyAccountId, defaultAccountId]);
+  const accounts = useAccountChoices([existing?.accountId, existing?.counterpartyAccountId]);
   const categories = useRecentTransactionCategories();
   const importanceRows = useCategoryImportanceCounts();
   const otherAccountId = accounts.find((account) => account.id !== defaultAccountId)?.id ?? "";
