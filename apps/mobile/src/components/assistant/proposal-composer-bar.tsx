@@ -40,7 +40,7 @@ export function ProposalComposerBar({
   };
 
   return (
-    <View className="mx-2 flex-row items-center gap-2 rounded-lg border border-border bg-muted/40 py-1 pr-1 pl-2.5">
+    <View className="mx-4 flex-row items-center gap-2 border-border border-b py-2">
       <Icon name="download" size={14} colorClassName="accent-muted-foreground" />
       <Pressable accessibilityRole="button" onPress={onShowCard} className="min-w-0 shrink">
         <Text numberOfLines={1} className="text-foreground text-xs tabular-nums">

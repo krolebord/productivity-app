@@ -43,6 +43,7 @@ import { getServerByName } from "partyserver";
 import { PostHog } from "posthog-node";
 import { z } from "zod";
 import type { UserDbServer } from "../user-db/user-db-server";
+import { createAskUserTools } from "./ask-user-tool";
 import {
   conversationTitleFromTurnText,
   projectionRowsFromStep,
@@ -822,6 +823,7 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
       "To visualize data, call the renderChart tool. Aggregate and group the data first (with queryDb or execute) and embed only the final summarized points in the spec - keep the number of points and series small. After rendering a chart, briefly describe what it shows in text; do not also paste the full underlying data as a table.",
       "To show the user existing transactions, call the renderTransactions tool instead of a markdown table, referencing rows by id (query them first). After rendering, keep any accompanying text brief; do not also repeat the same rows as a table.",
       "To add several new transactions the user should check first, such as an import, call proposeTransactions: the user reviews and edits them in a card and approves it, then you write the approved rows with mutateDb.",
+      "When you need the user to choose between a few answers before you can continue, call askUser instead of asking in prose.",
       "Use the web_search tool for current events, external facts, prices, or anything outside the user's own data - never for the user's notes/accounts/transactions, which live in the database. Search only when the answer genuinely depends on up-to-date or external information. When you rely on a search result, cite it inline as a markdown link; if the user asks for sources, list the relevant URLs.",
       "Use the web_extract tool to read the full content of specific URLs - for example to go deeper on a promising web_search result or a link the user provides.",
       "You keep durable memories about the user across all conversations. When the user states a lasting preference, rule, or fact worth recalling later (a budget, a recurring categorization rule, how they like answers formatted), call remember with a short note. Do not remember one-off or trivial details, data already in the database, or secrets. Avoid duplicates: if a similar memory already exists in your remembered context, revise it with update_memory instead of adding another. Use forget when the user no longer wants something remembered.",
@@ -848,6 +850,7 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
       ...dbTools,
       ...createWebTools(this.env.TAVILY_API_KEY),
       ...createProposalTools(() => this.getUserDbStub()),
+      ...createAskUserTools(() => this.getUserDbStub()),
       remember: tool({
         description: [
           "Save a small, durable memory about the user that persists across all conversations.",

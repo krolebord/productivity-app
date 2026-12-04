@@ -324,6 +324,16 @@ export class UserDbServer extends Server<Env> {
   }
 
   /** The user's data a transaction proposal is validated against; `ids` are checked for existence. */
+  getOpenAccounts() {
+    return this.syncDb.executeKysely((q) =>
+      q
+        .selectFrom("account")
+        .select(["id", "labelText", "currency"])
+        .where("archivedAt", "is", null)
+        .orderBy("order", "asc"),
+    ).rows;
+  }
+
   getProposalContext(ids: string[]) {
     const accounts = this.syncDb.executeKysely((q) =>
       q.selectFrom("account").select(["id", "currency", "labelText"]),

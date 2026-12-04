@@ -1,5 +1,6 @@
 import { safe } from "@orpc/client";
 import { createAgentWarmer, needsTranscriptBackfill } from "@productivity/core/agent/agent-warmer";
+import { pendingAskUser } from "@productivity/core/agent/ask-user";
 import { skillStarterPrompt } from "@productivity/core/agent/builtin-skills";
 import { conversationTurnFilesFromData } from "@productivity/core/agent/conversation-files";
 import { formatCost } from "@productivity/core/agent/format";
@@ -16,6 +17,7 @@ import {
 import { PROPOSAL_TOOL_NAME, parseProposal } from "@productivity/core/agent/proposal-edits";
 import type { ProposalSnapshot, TransactionProposal } from "@productivity/core/agent/transaction-proposal";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES, uploadTotalBytes } from "@productivity/core/agent/uploads";
+import { useAskUserFlow } from "@productivity/core/agent/use-ask-user-flow";
 import { conversationTitle, summarizeConversationActivity } from "@productivity/core/conversation-list";
 import {
   catchUpConversationLastRead,
@@ -47,6 +49,7 @@ import {
 } from "react-native";
 import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AskUserPanel } from "../../components/assistant/ask-user-panel";
 import {
   AttachmentChips,
   ContextUsageRing,
@@ -92,6 +95,7 @@ import {
   useProposalEntry,
 } from "../../lib/proposal-edits";
 import { useConnectionBanner } from "../../lib/use-connection-banner";
+import { cn } from "../../lib/utils";
 
 // Within this distance of the end, new content keeps the transcript pinned to the bottom.
 const STICK_TO_BOTTOM_THRESHOLD = 80;
@@ -296,6 +300,7 @@ function Chat({
   const [rpcError, setRpcError] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [attachOpen, setAttachOpen] = useState(false);
+  const [inputFocused, setInputFocused] = useState(false);
   const [atBottom, setAtBottom] = useState(true);
   const listRef = useRef<FlatListInstance>(null);
   const inputRef = useRef<TextInputInstance>(null);
@@ -333,6 +338,7 @@ function Chat({
   );
   const proposalData = proposalIndex >= 0 ? messages[proposalIndex].data : null;
   const proposal = useMemo(() => (proposalData ? parseProposal(proposalData) : null), [proposalData]);
+  const pendingQuestion = useMemo(() => pendingAskUser([...messages].reverse()), [messages]);
   const proposalOpen = useProposalEntry(proposal?.proposalId ?? "").status === "open" && proposal !== null;
 
   // From the Import tap until the agent's turn ends, so the card can say "Importing…".
@@ -405,7 +411,6 @@ function Chat({
       isLockHolding(getAssistantChat(conversationId).lock)
     )
       return;
-
     setRpcError(null);
     setUploadError(null);
     if (uploadTotalBytes(sentFiles) > MAX_UPLOAD_BYTES) {
@@ -466,6 +471,12 @@ function Chat({
     return true;
   };
 
+  const answerQuestions = async (text: string) => {
+    if (offline || isRunning || isLockHolding(getAssistantChat(conversationId).lock)) return false;
+    return sendTurn(text, [], pendingProposalSnapshot(proposal));
+  };
+  const askFlow = useAskUserFlow(pendingQuestion, answerQuestions);
+
   const approveProposal = async (approved: TransactionProposal) => {
     if (offline || isRunning || isLockHolding(getAssistantChat(conversationId).lock)) return;
     const snapshot = pendingProposalSnapshot(approved, "approved");
@@ -523,6 +534,26 @@ function Chat({
   };
 
   const errorMessage = uploadError ?? rpcError ?? turnError;
+
+  const expanded = inputFocused || input.trim() !== "" || files.length > 0 || askFlow !== null || proposalOpen;
+  const attachButton = (
+    <IconButton
+      icon="plus"
+      label="Attach files"
+      onPress={() => setAttachOpen(true)}
+      disabled={isWorking || files.length >= MAX_UPLOAD_FILES}
+      className="bg-secondary"
+    />
+  );
+  const stopButton = (
+    <IconButton
+      icon="square"
+      label="Stop generating"
+      onPress={() => void cancel()}
+      className="bg-secondary"
+      size={16}
+    />
+  );
 
   return (
     <ProposalChatContext.Provider
@@ -620,86 +651,116 @@ function Chat({
           </View>
         )}
 
-        <View
-          className="gap-1.5 border-border border-t pt-2"
-          style={{ paddingBottom: keyboardVisible ? 8 : insets.bottom + 8 }}
-        >
-          {proposal && (
-            <ProposalComposerBar
-              proposal={proposal}
-              disabled={offline}
-              onShowCard={() => reveal(proposalTargetKey(proposal.proposalId), "start")}
-              onShowRow={(rowId) => reveal(proposalTargetKey(proposal.proposalId, rowId), "center")}
-            />
-          )}
-          <AttachmentChips
-            files={files}
-            onRemove={(index) => setAssistantFiles(conversationId, (current) => current.filter((_, i) => i !== index))}
-          />
-          <View className="flex-row items-center px-2">
-            <View className="min-w-0 shrink flex-row items-center gap-1">
-              <ModelPicker
-                model={model}
-                locked={locked}
-                onSelect={(next: AssistantModelId) => setPreference("assistantModel", next)}
+        <View className="px-3 pt-1" style={{ paddingBottom: keyboardVisible ? 8 : insets.bottom + 8 }}>
+          <View
+            className={cn(
+              "overflow-hidden border border-border bg-muted",
+              expanded ? "rounded-3xl" : "flex-row items-center rounded-[26px] px-2 py-1.5",
+            )}
+          >
+            {askFlow && <AskUserPanel flow={askFlow} busy={isWorking || offline} />}
+            {proposal && (
+              <ProposalComposerBar
+                proposal={proposal}
+                disabled={offline}
+                onShowCard={() => reveal(proposalTargetKey(proposal.proposalId), "start")}
+                onShowRow={(rowId) => reveal(proposalTargetKey(proposal.proposalId, rowId), "center")}
               />
-              {modelSupportsSelectableReasoning(model) && (
-                <ReasoningEffortPicker
-                  effort={reasoningEffort}
-                  efforts={getModelReasoningEfforts(model)}
-                  locked={effortLocked}
-                  onSelect={(next: AssistantReasoningEffort) =>
-                    conversation
-                      ? setConversationReasoningEffort(db.db, conversation.id, next)
-                      : setPreference("assistantReasoningEffort", next)
+            )}
+            {files.length > 0 && (
+              <View className="pt-3">
+                <AttachmentChips
+                  files={files}
+                  onRemove={(index) =>
+                    setAssistantFiles(conversationId, (current) => current.filter((_, i) => i !== index))
                   }
                 />
-              )}
-            </View>
-            {conversation && !offline && <ContextUsageRing contextTokens={conversation.contextTokens} />}
-            {offline && (
-              <View className="ml-auto shrink-0 flex-row items-center gap-1 px-1.5">
-                <Icon name="wifi-off" size={12} colorClassName="accent-muted-foreground" />
-                <Text className="text-muted-foreground text-xs">Offline, can't send</Text>
               </View>
             )}
-          </View>
-          <View className="flex-row items-end gap-1 px-2">
-            <IconButton
-              icon="paperclip"
-              label="Attach files"
-              onPress={() => setAttachOpen(true)}
-              disabled={isWorking || files.length >= MAX_UPLOAD_FILES}
-              iconClassName="accent-muted-foreground"
-            />
+            {!expanded && attachButton}
             <Input
               ref={inputRef}
-              value={input}
+              value={askFlow ? askFlow.typedText : input}
+              editable={!askFlow || askFlow.acceptsTyped}
+              onFocus={() => setInputFocused(true)}
+              onBlur={() => setInputFocused(false)}
               onChangeText={(text) => {
-                setAssistantDraft(conversationId, text);
+                if (askFlow) askFlow.setTyped(text);
+                else setAssistantDraft(conversationId, text);
                 warm();
               }}
-              placeholder={proposalOpen ? "Import, or ask for edits…" : "Message"}
+              placeholder={
+                askFlow
+                  ? askFlow.acceptsTyped
+                    ? "Type your own answer…"
+                    : askFlow.question
+                      ? "Pick an answer above"
+                      : "Send, or dismiss to reply"
+                  : proposalOpen
+                    ? "Import, or ask for edits…"
+                    : "Ask anything"
+              }
               multiline
-              className="max-h-32 min-h-10 flex-1 rounded-2xl bg-muted px-4 pt-2.5 pb-2.5"
+              className={cn(
+                "max-h-40",
+                expanded ? "min-h-12 px-4 pt-3.5 pb-1" : "min-h-10 flex-1 px-2.5 pt-2.5 pb-2.5",
+              )}
             />
-            {canStop ? (
-              <IconButton
-                icon="square"
-                label="Stop generating"
-                onPress={() => void cancel()}
-                className="bg-muted"
-                size={16}
-              />
-            ) : (
-              <IconButton
-                icon="arrow-up"
-                label="Send message"
-                onPress={() => void submit()}
-                disabled={offline || isWorking || (!input.trim() && files.length === 0)}
-                className="bg-primary"
-                iconClassName="accent-primary-foreground"
-              />
+            {!expanded && canStop && stopButton}
+            {expanded && (
+              <View className="flex-row items-center gap-2 p-2">
+                {attachButton}
+                <View className="h-10 min-w-0 shrink flex-row items-center rounded-full bg-secondary px-1.5">
+                  <ModelPicker
+                    model={model}
+                    locked={locked}
+                    onSelect={(next: AssistantModelId) => setPreference("assistantModel", next)}
+                  />
+                  {modelSupportsSelectableReasoning(model) && (
+                    <ReasoningEffortPicker
+                      effort={reasoningEffort}
+                      efforts={getModelReasoningEfforts(model)}
+                      locked={effortLocked}
+                      onSelect={(next: AssistantReasoningEffort) =>
+                        conversation
+                          ? setConversationReasoningEffort(db.db, conversation.id, next)
+                          : setPreference("assistantReasoningEffort", next)
+                      }
+                    />
+                  )}
+                </View>
+                <View className="ml-auto shrink-0 flex-row items-center gap-1">
+                  {offline ? (
+                    <View className="flex-row items-center gap-1 px-1.5">
+                      <Icon name="wifi-off" size={12} colorClassName="accent-muted-foreground" />
+                      <Text className="text-muted-foreground text-xs">Offline</Text>
+                    </View>
+                  ) : (
+                    conversation && <ContextUsageRing contextTokens={conversation.contextTokens} />
+                  )}
+                  {canStop ? (
+                    stopButton
+                  ) : askFlow ? (
+                    <IconButton
+                      icon={askFlow.sends ? "arrow-up" : "arrow-right"}
+                      label={askFlow.sends ? "Send answers" : "Next question"}
+                      onPress={askFlow.next}
+                      disabled={offline || isWorking || !askFlow.canNext}
+                      className="bg-primary"
+                      iconClassName="accent-primary-foreground"
+                    />
+                  ) : (
+                    <IconButton
+                      icon="arrow-up"
+                      label="Send message"
+                      onPress={() => void submit()}
+                      disabled={offline || isWorking || (!input.trim() && files.length === 0)}
+                      className="bg-primary"
+                      iconClassName="accent-primary-foreground"
+                    />
+                  )}
+                </View>
+              </View>
             )}
           </View>
         </View>

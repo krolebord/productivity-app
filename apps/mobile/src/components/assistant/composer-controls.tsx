@@ -14,6 +14,7 @@ import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { Canvas, Path } from "react-native-skia";
 import { useCSSVariable } from "uniwind";
 import type { PickedFile } from "../../lib/assistant-uploads";
+import { cn } from "../../lib/utils";
 import { Icon, type IconName, MaterialIcon } from "../ui/icon";
 import { SelectSheet } from "../ui/select-sheet";
 
@@ -64,17 +65,17 @@ const MODEL_OPTIONS = ASSISTANT_MODELS_BY_PRICE.map((model) => ({
   descriptionAccessory: <ModelIntelligenceScore score={model.intelligenceScore} />,
 }));
 
-/** A compact trigger in the row above the composer; static while `locked`. */
+/** One half of the composer's model · effort pill; static while `locked`. */
 function PickerTrigger({
-  icon,
   label,
+  muted = false,
   locked,
   lockedMessage,
   accessibilityLabel,
   onPress,
 }: {
-  icon: IconName;
   label: string;
+  muted?: boolean;
   locked: boolean;
   lockedMessage: string;
   accessibilityLabel: string;
@@ -88,13 +89,11 @@ function PickerTrigger({
       // Locked pickers still answer a tap, so it's clear why they don't open.
       onPress={locked ? () => Alert.alert(lockedMessage) : onPress}
       hitSlop={4}
-      className="min-w-0 shrink flex-row items-center gap-1 rounded-md px-1.5 py-1 active:bg-muted"
+      className="h-8 min-w-0 shrink justify-center rounded-full px-2 active:opacity-60"
     >
-      <Icon name={icon} size={13} colorClassName="accent-muted-foreground" />
-      <Text numberOfLines={1} className="shrink text-muted-foreground text-xs">
+      <Text numberOfLines={1} className={cn("text-sm", muted ? "text-muted-foreground" : "text-foreground")}>
         {label}
       </Text>
-      {!locked && <Icon name="chevron-down" size={12} colorClassName="accent-muted-foreground" />}
     </Pressable>
   );
 }
@@ -113,7 +112,6 @@ export function ModelPicker({
   return (
     <>
       <PickerTrigger
-        icon="cpu"
         label={active.label}
         locked={locked}
         lockedMessage="The model is fixed once the conversation starts."
@@ -150,8 +148,8 @@ export function ReasoningEffortPicker({
   return (
     <>
       <PickerTrigger
-        icon="activity"
         label={formatReasoningEffortLabel(effort)}
+        muted
         locked={locked}
         lockedMessage="Reasoning effort can be changed once the message is sent."
         accessibilityLabel="Reasoning effort"

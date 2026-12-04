@@ -1,4 +1,5 @@
 import { needsTranscriptBackfill } from "@productivity/core/agent/agent-warmer";
+import { ASK_USER_TOOL_NAME, askUserLabel, parseAskUser, pendingAskUser } from "@productivity/core/agent/ask-user";
 import {
   findBuiltinSkill,
   isBuiltinSkillId,
@@ -45,6 +46,7 @@ import {
 } from "@productivity/core/agent/tool-messages";
 import type { ProposalSnapshot, TransactionProposal } from "@productivity/core/agent/transaction-proposal";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES, uploadTotalBytes } from "@productivity/core/agent/uploads";
+import { useAskUserFlow } from "@productivity/core/agent/use-ask-user-flow";
 import { conversationTitle } from "@productivity/core/conversation-list";
 import {
   deleteConversation as deleteConversationRow,
@@ -66,6 +68,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowDown,
+  ArrowRight,
   ArrowUp,
   Brain,
   Check,
@@ -82,6 +85,7 @@ import {
   ImageIcon,
   Loader2,
   type LucideIcon,
+  MessageCircleQuestion,
   Mic,
   Paperclip,
   PlusIcon,
@@ -98,6 +102,7 @@ import { type ClipboardEvent, lazy, Suspense, useCallback, useEffect, useMemo, u
 import { ErrorBoundary } from "react-error-boundary";
 import { Streamdown } from "streamdown";
 import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom";
+import { AskUserPanel } from "@/components/assistant/ask-user-panel";
 import { AssistantHeaderActions } from "@/components/assistant/assistant-header-actions";
 import { ChatsBackButton, ConversationList } from "@/components/assistant/conversation-list";
 import { ProposalChatContext } from "@/components/assistant/proposal-chat-context";
@@ -386,6 +391,16 @@ function MemoryChip({ name, failed, data }: { name: MemoryToolName; failed: bool
   );
 }
 
+function AskUserChip({ data }: { data: string }) {
+  const input = parseAskUser(data);
+  if (!input) return <ToolCallChip name={ASK_USER_TOOL_NAME} failed={false} />;
+  return (
+    <div>
+      <ToolTraceLine icon={MessageCircleQuestion} title="Asked" description={askUserLabel(input)} failed={false} />
+    </div>
+  );
+}
+
 function ReadFileChip({ failed, data }: { failed: boolean; data: string }) {
   const { path } = toolPayload<ReadToolPayload>(data);
 
@@ -463,6 +478,7 @@ const DETAILED_TOOL_NAMES = new Set([
   "renderChart",
   "renderTransactions",
   PROPOSAL_TOOL_NAME,
+  ASK_USER_TOOL_NAME,
 ]);
 
 type ToolRowItem = { message: ConversationMessageItem; count: number };
@@ -538,6 +554,9 @@ function ToolRow({
         </Suspense>
       </ErrorBoundary>
     );
+  }
+  if (toolName === ASK_USER_TOOL_NAME && !failed) {
+    return <AskUserChip data={data} />;
   }
   if (toolName === "renderTransactions" && !failed) {
     const spec = parseToolData(data);
@@ -1133,6 +1152,8 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
     (state) => proposal !== null && proposalEntry(state.byProposal, proposal.proposalId).status === "open",
   );
   const proposalId = proposal?.proposalId ?? null;
+  const pendingQuestion = useMemo(() => pendingAskUser(messages), [messages]);
+  const askFlow = useAskUserFlow(pendingQuestion, answerQuestions);
 
   // Opening the sidebar does not wake the agent. Ping it so onStart can copy a
   // pre-sqlite transcript into conversation_message. Skip brand-new empty chats.
@@ -1199,6 +1220,10 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
   }
 
   function submit() {
+    if (askFlow) {
+      if (!isWorking && !useAssistantStore.getState().submitLocks[conversationId]) askFlow.next();
+      return;
+    }
     const text = input.trim();
     if ((!text && selectedFiles.length === 0) || isWorking) return;
     if (useAssistantStore.getState().submitLocks[conversationId]) return;
@@ -1236,6 +1261,11 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
       setStatus(approved.proposalId, "open");
       setImport(null);
     }
+  }
+
+  async function answerQuestions(text: string) {
+    if (isWorking || useAssistantStore.getState().submitLocks[conversationId]) return false;
+    return sendTurn({ text, files: [], proposalSnapshot: pendingProposalSnapshot(proposal), fromComposer: false });
   }
 
   function sendTurn({
@@ -1429,6 +1459,7 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
             dragging && "border-primary border-dashed ring-3 ring-primary/20",
           )}
         >
+          {askFlow && <AskUserPanel flow={askFlow} busy={isWorking} />}
           {proposal && <ProposalComposerBar proposal={proposal} />}
           {selectedFiles.length > 0 && (
             <InputGroupAddon align="block-start" className="cursor-default px-2 pt-2">
@@ -1446,9 +1477,11 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
           <InputGroupTextarea
             ref={textareaRef}
             autoFocus
-            value={input}
+            value={askFlow ? askFlow.typedText : input}
+            readOnly={askFlow !== null && !askFlow.acceptsTyped}
             onChange={(e) => {
-              setInput(e.target.value);
+              if (askFlow) askFlow.setTyped(e.target.value);
+              else setInput(e.target.value);
               warmAgent();
             }}
             onPaste={pasteImages}
@@ -1459,7 +1492,17 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
               }
             }}
             placeholder={
-              dragging ? "Drop files to attach" : proposalOpen ? "Import, or ask for edits…" : "Send a message…"
+              dragging
+                ? "Drop files to attach"
+                : askFlow
+                  ? askFlow.acceptsTyped
+                    ? "Type your own answer…"
+                    : askFlow.question
+                      ? "Pick an answer above"
+                      : "Send your answers, or dismiss them to reply"
+                  : proposalOpen
+                    ? "Import, or ask for edits…"
+                    : "Send a message…"
             }
             rows={2}
             className="max-h-40 min-h-14 px-3"
@@ -1496,6 +1539,23 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
                 onClick={() => cancel()}
               >
                 <CircleStop className="size-4" />
+              </InputGroupButton>
+            ) : askFlow ? (
+              <InputGroupButton
+                type="submit"
+                size="icon-sm"
+                variant="default"
+                className="shrink-0 rounded-full"
+                aria-label={askFlow.sends ? "Send answers" : "Next question"}
+                disabled={!askFlow.canNext}
+              >
+                {askFlow.sending ? (
+                  <Spinner />
+                ) : askFlow.sends ? (
+                  <ArrowUp className="size-4" />
+                ) : (
+                  <ArrowRight className="size-4" />
+                )}
               </InputGroupButton>
             ) : (
               <InputGroupButton

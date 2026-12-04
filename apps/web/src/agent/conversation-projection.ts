@@ -112,6 +112,7 @@ function toolPayloadData(toolName: string, input: unknown, output: unknown): str
     case "renderChart":
       return jsonData(inputRecord?.chart ?? input);
     case "renderTransactions":
+    case "askUser":
       return jsonData(input);
     case "proposeTransactions":
       return jsonData(output);
