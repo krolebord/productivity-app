@@ -659,7 +659,7 @@ function Chat({
             )}
           >
             {askFlow && <AskUserPanel flow={askFlow} busy={isWorking || offline} />}
-            {proposal && (
+            {!askFlow && proposal && (
               <ProposalComposerBar
                 proposal={proposal}
                 disabled={offline}

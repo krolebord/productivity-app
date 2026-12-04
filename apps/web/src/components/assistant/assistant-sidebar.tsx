@@ -1375,7 +1375,9 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
   const chat = (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
       <StickToBottom className="relative min-h-0 flex-1 overflow-y-auto" resize="smooth" initial="instant">
-        <StickToBottom.Content className={cn("flex flex-col gap-4 p-3", isPage && "max-md:pb-32")}>
+        <StickToBottom.Content
+          className={cn("flex flex-col gap-4 p-3", isPage && "mx-auto w-full max-w-3xl max-md:pb-32")}
+        >
           {messages.length === 0 && (
             <div className="flex flex-col items-center gap-4 py-12">
               <div className="flex flex-col items-center gap-2 text-center text-muted-foreground">
@@ -1411,14 +1413,19 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
       </StickToBottom>
 
       {(rpcError || uploadError || turnError) && (
-        <div className="mx-3 mb-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-destructive text-xs">
+        <div
+          className={cn(
+            "mx-3 mb-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-destructive text-xs",
+            isPage && "mx-auto w-[calc(100%-1.5rem)] max-w-[46.5rem]",
+          )}
+        >
           {uploadError ?? rpcError ?? turnError}
         </div>
       )}
 
       <form
         ref={composerRef}
-        className="shrink-0 p-3 pt-1"
+        className={cn("shrink-0 p-3 pt-1", isPage && "mx-auto w-full max-w-3xl")}
         onSubmit={(e) => {
           e.preventDefault();
           submit();
@@ -1460,7 +1467,7 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
           )}
         >
           {askFlow && <AskUserPanel flow={askFlow} busy={isWorking} />}
-          {proposal && <ProposalComposerBar proposal={proposal} />}
+          {!askFlow && proposal && <ProposalComposerBar proposal={proposal} />}
           {selectedFiles.length > 0 && (
             <InputGroupAddon align="block-start" className="cursor-default px-2 pt-2">
               <AttachmentGroup className="w-full gap-2">
@@ -1504,8 +1511,8 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
                     ? "Import, or ask for edits…"
                     : "Send a message…"
             }
-            rows={2}
-            className="max-h-40 min-h-14 px-3"
+            rows={1}
+            className="max-h-40 min-h-10 px-3 md:max-h-34 md:min-h-9"
           />
           <InputGroupAddon align="block-end" className="cursor-default gap-1 px-2 pb-2">
             <InputGroupButton
