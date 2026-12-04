@@ -353,10 +353,10 @@ function ArchiveConfirmation({
         {balance ? (
           <>
             <Button type="button" variant="outline" size="sm" onClick={() => onArchive()}>
-              Archive anyway
+              Keep balance
             </Button>
             <Button type="button" size="sm" onClick={() => onArchive({ zeroBalance: true })}>
-              Zero balance and archive
+              Zero balance
             </Button>
           </>
         ) : (
