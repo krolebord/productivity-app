@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 type AccountSummary = Pick<
   AccountItem,
-  "id" | "balance" | "currency" | "excludeFromDashboard" | "labelColor" | "labelText"
+  "id" | "archivedAt" | "balance" | "currency" | "excludeFromDashboard" | "labelColor" | "labelText"
 >;
 
 export function AccountDot({ color, className }: { color: string; className?: string }) {
@@ -66,7 +66,8 @@ export function AccountVisibilityToggle({
 /**
  * Compact "name + balance" account line used in list contexts. One link covers
  * the whole row so screen readers hear a single destination, with the
- * visibility toggle as a sibling rather than nested inside it.
+ * visibility toggle as a sibling rather than nested inside it. Archived rows
+ * are dimmed and have no toggle.
  */
 export function AccountBalanceRow({
   account,
@@ -82,7 +83,7 @@ export function AccountBalanceRow({
     <div
       className={cn(
         "group flex items-center transition-colors hover:bg-muted/40",
-        account.excludeFromDashboard && "opacity-50",
+        (account.excludeFromDashboard || account.archivedAt != null) && "opacity-50",
       )}
     >
       {leading}
@@ -104,10 +105,14 @@ export function AccountBalanceRow({
           ) : null}
         </span>
       </Link>
-      <AccountVisibilityToggle
-        account={account}
-        className="mr-2 ml-1 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
-      />
+      {account.archivedAt == null ? (
+        <AccountVisibilityToggle
+          account={account}
+          className="mr-2 ml-1 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+        />
+      ) : (
+        <span className="mr-2 ml-1 w-7 shrink-0" />
+      )}
     </div>
   );
 }

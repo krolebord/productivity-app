@@ -1,10 +1,15 @@
 import { APP_CURRENCIES } from "@productivity/core/currency/currencies";
+import { formatBalance } from "@productivity/core/currency/format";
 import {
+  archiveAccount,
   createAccount,
   deleteAccount,
+  hasOpenBalance,
+  restoreAccount,
   updateAccount,
   useAccount,
   useAccountHasTransactions,
+  useLinkedMonobankAccountCount,
 } from "@productivity/core/data/accounts";
 import { useDashboardSettings } from "@productivity/core/data/dashboard-settings";
 import type { AccountRow } from "@productivity/core/transactions";
@@ -56,6 +61,8 @@ function AccountForm({ account }: { account: AccountRow | undefined }) {
   const router = useRouter();
   const { baseCurrency } = useDashboardSettings();
   const hasTransactions = useAccountHasTransactions(account?.id);
+  const linkedMonobankCount = useLinkedMonobankAccountCount(account?.id);
+  const archived = account?.archivedAt != null;
   const [form, setForm] = useState({
     labelText: account?.labelText ?? "",
     currency: (account?.currency ?? baseCurrency) as string,
@@ -110,6 +117,44 @@ function AccountForm({ account }: { account: AccountRow | undefined }) {
         },
       },
     ]);
+  };
+
+  const archive = (options: { zeroBalance?: boolean } = {}) => {
+    if (!account) return;
+    archiveAccount(db.db, account.id, options);
+    router.back();
+  };
+
+  const confirmArchive = () => {
+    if (!account) return;
+    const openBalance = hasOpenBalance(account);
+    if (!openBalance && linkedMonobankCount === 0) return archive();
+
+    const message = [
+      openBalance
+        ? `It still holds ${formatBalance(Number(account.balance), account.currency)}, which keeps counting toward net worth while it is archived. To move the money, record a transfer first, or zero the balance with an adjustment.`
+        : null,
+      linkedMonobankCount > 0
+        ? `${linkedMonobankCount === 1 ? "Its Monobank account" : `Its ${linkedMonobankCount} Monobank accounts`} will be unlinked, so new transactions stop importing into it.`
+        : null,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+
+    Alert.alert(
+      "Archive account?",
+      message,
+      openBalance
+        ? [
+            { text: "Cancel", style: "cancel" },
+            { text: "Archive anyway", onPress: () => archive() },
+            { text: "Zero balance and archive", onPress: () => archive({ zeroBalance: true }) },
+          ]
+        : [
+            { text: "Cancel", style: "cancel" },
+            { text: "Archive", onPress: () => archive() },
+          ],
+    );
   };
 
   return (
@@ -204,8 +249,17 @@ function AccountForm({ account }: { account: AccountRow | undefined }) {
       <FieldError message={error} />
 
       {account && (
-        <View className="flex-row">
-          <ActionButton icon="trash-2" label="Delete account" destructive onPress={confirmDelete} />
+        <View className="flex-row gap-3">
+          <ActionButton
+            icon="archive"
+            label={archived ? "Restore" : "Archive"}
+            onPress={() => {
+              if (!archived) return confirmArchive();
+              restoreAccount(db.db, account.id);
+              router.back();
+            }}
+          />
+          <ActionButton icon="trash-2" label="Delete" destructive onPress={confirmDelete} />
         </View>
       )}
     </KeyboardScreen>

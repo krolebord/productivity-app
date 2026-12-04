@@ -86,7 +86,8 @@ export default function FinancesScreen() {
   const excludedIds = useMemo(() => accounts.filter((a) => a.excludeFromDashboard).map((a) => a.id), [accounts]);
   const excludedAccountIds = useMemo(() => new Set(excludedIds), [excludedIds]);
   const accountLabels = useMemo(() => new Map(accounts.map((a) => [a.id, a.labelText])), [accounts]);
-  const hiddenCount = excludedIds.length;
+  const hiddenCount = accounts.filter((a) => a.excludeFromDashboard && a.archivedAt == null).length;
+  const activeIncludedCount = included.filter((a) => a.archivedAt == null).length;
 
   const rangeRows = useFlowTotalsByCurrency({
     start: range.rangeStart,
@@ -186,7 +187,7 @@ export default function FinancesScreen() {
             {formatBalance(netWorth, baseCurrency)}
           </Text>
           <Text className="text-muted-foreground text-xs">
-            {`${included.length} account${included.length === 1 ? "" : "s"}${
+            {`${activeIncludedCount} account${activeIncludedCount === 1 ? "" : "s"}${
               unconvertibleAccounts > 0 ? ` · ${unconvertibleAccounts} not converted` : ""
             }`}
           </Text>

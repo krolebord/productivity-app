@@ -2,9 +2,9 @@ import type { DragEndEvent } from "@dnd-kit/core";
 import { useReorderableAccounts as useCoreReorderableAccounts } from "@productivity/core/data/accounts";
 import { useCallback } from "react";
 
-/** Accounts plus a dnd-kit drag handler that inserts the dragged account at its drop index. */
+/** Active and archived accounts plus a dnd-kit drag handler that inserts the dragged account at its drop index. */
 export function useReorderableAccounts() {
-  const { accounts, moveAccount } = useCoreReorderableAccounts();
+  const { accounts, archivedAccounts, moveAccount } = useCoreReorderableAccounts();
 
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
@@ -18,5 +18,5 @@ export function useReorderableAccounts() {
     [accounts, moveAccount],
   );
 
-  return { accounts, handleDragEnd };
+  return { accounts, archivedAccounts, handleDragEnd };
 }

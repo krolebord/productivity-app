@@ -39,6 +39,10 @@ export function linkMonobankAccount(db: LinkDatabase, providerAccountId: string,
       throw new Error("In-app account not found.");
     }
 
+    if (account.archivedAt != null) {
+      throw new Error("Restore this account before linking it.");
+    }
+
     const otherMonoAccountsLinkedToTarget = trx.executeKysely((q) =>
       q
         .selectFrom("monobank_account")

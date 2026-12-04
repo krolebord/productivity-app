@@ -207,7 +207,7 @@ function FinancesPage() {
       )}
 
       <FinanceSummaryCards
-        accountCount={includedAccounts.length}
+        accountCount={includedAccounts.filter((a) => a.archivedAt == null).length}
         baseCurrency={baseCurrency}
         cardSuffix={cardSuffix}
         flow={flow}

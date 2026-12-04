@@ -227,7 +227,8 @@ function MonobankAccountRow({
     .filter(
       (account) =>
         account.currency === monoAccount.currency &&
-        (!linkedElsewhere.has(account.id) || account.id === monoAccount.linkedAccountId),
+        (account.id === monoAccount.linkedAccountId ||
+          (account.archivedAt == null && !linkedElsewhere.has(account.id))),
     )
     .map((account) => ({
       value: account.id,

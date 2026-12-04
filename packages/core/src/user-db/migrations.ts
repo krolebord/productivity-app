@@ -483,6 +483,14 @@ const migrations = createMigrations((b) => ({
       build: (col) => col.notNull(),
     }),
   ],
+  30: [
+    b.addColumn({
+      table: "_account",
+      column: "archivedAt",
+      type: "integer",
+      defaultValue: null,
+    }),
+  ],
 }));
 
 export const MEMORY_INJECTION_LIMIT = 50;
@@ -584,6 +592,13 @@ export const syncDbSchema = defineSyncSchema({
       labelText: t.text().default(""),
       order: t.real().default(0),
       excludeFromDashboard: t.boolean().default(false).describe("Exclude from dashboard metrics."),
+      archivedAt: t
+        .integer()
+        .nullable()
+        .default(null)
+        .describe(
+          "Null if active. Archived accounts are closed: they keep their history and still count in every total, but don't use them for new transactions or imports.",
+        ),
       createdAt: t.integer(),
     }),
     transaction_entry: t

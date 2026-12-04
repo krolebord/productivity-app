@@ -1,9 +1,14 @@
+import { formatBalance } from "@productivity/core/currency/format";
 import {
+  archiveAccount,
   createAccount,
   deleteAccount as deleteAccountRow,
+  hasOpenBalance,
+  restoreAccount,
   updateAccount,
   useAccount,
   useAccountHasTransactions,
+  useLinkedMonobankAccountCount,
 } from "@productivity/core/data/accounts";
 import {
   createDynamicValidationLogic,
@@ -13,8 +18,8 @@ import {
 import { refreshAccountBalances } from "@productivity/core/transactions";
 import { useDb } from "@productivity/core/user-db/db-context";
 import { useStore } from "@tanstack/react-form";
-import { Trash2Icon } from "lucide-react";
-import { useCallback } from "react";
+import { ArchiveIcon, ArchiveRestoreIcon, Trash2Icon } from "lucide-react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { create } from "zustand";
@@ -94,7 +99,10 @@ function AccountDialogContent() {
   const account = useAccount(accountId);
   const existing = mode === "edit" ? account : undefined;
   const hasTransactionHistory = useAccountHasTransactions(accountId);
+  const linkedMonobankCount = useLinkedMonobankAccountCount(accountId);
   const { baseCurrency } = useDashboardSettings();
+  const [confirmingArchive, setConfirmingArchive] = useState(false);
+  const isArchived = existing?.archivedAt != null;
 
   function persistAccount(value: {
     balance: number;
@@ -132,6 +140,27 @@ function AccountDialogContent() {
     }
 
     deleteAccountRow(db.db, accountId);
+    closeDialog();
+  }
+
+  function archive(options: { zeroBalance?: boolean } = {}) {
+    if (!accountId) return;
+    archiveAccount(db.db, accountId, options);
+    closeDialog();
+  }
+
+  function requestArchive() {
+    if (!existing) return;
+    if (hasOpenBalance(existing) || linkedMonobankCount > 0) {
+      setConfirmingArchive(true);
+      return;
+    }
+    archive();
+  }
+
+  function restore() {
+    if (!accountId) return;
+    restoreAccount(db.db, accountId);
     closeDialog();
   }
 
@@ -245,6 +274,27 @@ function AccountDialogContent() {
           )}
         </form.AppField>
 
+        {mode === "edit" && existing && confirmingArchive && (
+          <ArchiveConfirmation
+            balance={hasOpenBalance(existing) ? formatBalance(Number(existing.balance), existing.currency) : null}
+            linkedMonobankCount={linkedMonobankCount}
+            onCancel={() => setConfirmingArchive(false)}
+            onArchive={archive}
+          />
+        )}
+
+        {mode === "edit" && existing && !confirmingArchive && (
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full justify-start gap-2"
+            onClick={isArchived ? restore : requestArchive}
+          >
+            {isArchived ? <ArchiveRestoreIcon className="size-4" /> : <ArchiveIcon className="size-4" />}
+            {isArchived ? "Restore account" : "Archive account"}
+          </Button>
+        )}
+
         <DialogFooter>
           {mode === "edit" && (
             <Button
@@ -266,6 +316,56 @@ function AccountDialogContent() {
         </DialogFooter>
       </form>
     </>
+  );
+}
+
+function ArchiveConfirmation({
+  balance,
+  linkedMonobankCount,
+  onCancel,
+  onArchive,
+}: {
+  /** The formatted balance when it isn't zero. */
+  balance: string | null;
+  linkedMonobankCount: number;
+  onCancel: () => void;
+  onArchive: (options?: { zeroBalance?: boolean }) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-3 text-sm">
+      <p className="font-medium">Archive this account?</p>
+      {balance ? (
+        <p className="text-muted-foreground">
+          It still holds {balance}, which keeps counting toward net worth while it is archived. To move the money,
+          record a transfer first, or zero the balance with an adjustment.
+        </p>
+      ) : null}
+      {linkedMonobankCount > 0 ? (
+        <p className="text-muted-foreground">
+          {linkedMonobankCount === 1 ? "Its Monobank account" : `Its ${linkedMonobankCount} Monobank accounts`} will be
+          unlinked, so new transactions stop importing into it.
+        </p>
+      ) : null}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+          Cancel
+        </Button>
+        {balance ? (
+          <>
+            <Button type="button" variant="outline" size="sm" onClick={() => onArchive()}>
+              Archive anyway
+            </Button>
+            <Button type="button" size="sm" onClick={() => onArchive({ zeroBalance: true })}>
+              Zero balance and archive
+            </Button>
+          </>
+        ) : (
+          <Button type="button" size="sm" onClick={() => onArchive()}>
+            Archive
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }
 

@@ -1,4 +1,4 @@
-import { useAccounts } from "@productivity/core/data/accounts";
+import { useAccountChoices } from "@productivity/core/data/accounts";
 import {
   useCategoryImportanceCounts,
   useRecentTransactionCategories,
@@ -247,8 +247,13 @@ function TransactionDialogContent({ amountInputRef }: { amountInputRef: RefObjec
     },
   });
 
-  const accounts = useAccounts();
   const existingTransaction = useTransaction(transactionId);
+  const accounts = useAccountChoices([
+    existingTransaction?.accountId,
+    existingTransaction?.counterpartyAccountId,
+    draft?.accountId,
+    draft?.counterpartyAccountId,
+  ]);
   const categories = useRecentTransactionCategories();
 
   const importanceRows = useCategoryImportanceCounts();

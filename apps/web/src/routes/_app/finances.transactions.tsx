@@ -152,6 +152,9 @@ function SelectedAccountCard({
           <AccountDot color={account.labelColor} className="size-3" />
           <span className="truncate font-medium text-sm">{account.labelText || "Untitled account"}</span>
           <span className="shrink-0 text-muted-foreground text-xs">{account.currency}</span>
+          {account.archivedAt != null ? (
+            <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-muted-foreground text-xs">Archived</span>
+          ) : null}
           {/* Always visible: on touch there is no hover to reveal that the card edits. */}
           <PencilIcon className="size-3 shrink-0 text-muted-foreground/50 transition-colors group-hover:text-muted-foreground" />
         </span>
@@ -221,6 +224,8 @@ function TransactionsPage() {
   ]);
 
   const accounts = useAccounts();
+  const activeAccounts = accounts.filter((account) => account.archivedAt == null);
+  const archivedAccounts = accounts.filter((account) => account.archivedAt != null);
   const currencyOptions = Array.from(new Set(accounts.map((account) => account.currency))).sort();
 
   // Same display currency the overview uses, so amounts read alike on both tabs.
@@ -311,9 +316,9 @@ function TransactionsPage() {
           <FilterOptionList
             options={[
               { value: "", label: "All accounts" },
-              ...accounts.map((account) => ({
+              ...[...activeAccounts, ...archivedAccounts].map((account) => ({
                 value: account.id,
-                label: `${account.labelText || "Untitled"} (${account.currency})`,
+                label: `${account.labelText || "Untitled"} (${account.currency})${account.archivedAt == null ? "" : " · archived"}`,
               })),
             ]}
             selected={search.accountId ?? ""}

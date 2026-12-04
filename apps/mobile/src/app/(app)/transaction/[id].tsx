@@ -1,4 +1,4 @@
-import { useAccounts } from "@productivity/core/data/accounts";
+import { useAccountChoices } from "@productivity/core/data/accounts";
 import {
   useCategoryImportanceCounts,
   useRecentTransactionCategories,
@@ -80,7 +80,7 @@ export default function TransactionScreen() {
   const router = useRouter();
   const isNew = id === "new";
   const existing = useTransaction(isNew ? null : id);
-  const accounts = useAccounts();
+  const accounts = useAccountChoices([existing?.accountId, existing?.counterpartyAccountId, accountId]);
 
   if (!isNew && !existing) {
     return (
@@ -191,7 +191,7 @@ function TransactionForm({
   const router = useRouter();
   const assistantEnabled = useAssistantEnabled();
   const ask = useAskAssistant();
-  const accounts = useAccounts();
+  const accounts = useAccountChoices([existing?.accountId, existing?.counterpartyAccountId, defaultAccountId]);
   const categories = useRecentTransactionCategories();
   const importanceRows = useCategoryImportanceCounts();
   const otherAccountId = accounts.find((account) => account.id !== defaultAccountId)?.id ?? "";

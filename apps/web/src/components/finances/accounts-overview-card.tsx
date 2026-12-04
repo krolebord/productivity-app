@@ -16,11 +16,12 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import type { AmountConverter } from "@productivity/core/finance/overview";
 import type { AccountItem } from "@productivity/core/user-db/migrations";
-import { GripVerticalIcon, PlusIcon, WalletIcon } from "lucide-react";
+import { ChevronDown, GripVerticalIcon, PlusIcon, WalletIcon } from "lucide-react";
 import { useCreateAccount } from "@/components/account-dialog";
 import { AccountBalanceRow } from "@/components/account-row";
 import { SectionCard } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useReorderableAccounts } from "@/lib/finance/accounts";
 import { cn } from "@/lib/utils";
 
@@ -64,11 +65,12 @@ function SortableAccountRow({
 /**
  * The accounts list itself, not a preview of one: rows reorder by drag, the eye
  * toggles whether an account counts toward the dashboard, and a row opens that
- * account's ledger. Creating and refreshing live in the finances header menu,
- * since they apply from every tab.
+ * account's ledger. Archived accounts sit in a collapsed section below.
+ * Creating and refreshing live in the finances header menu, since they apply
+ * from every tab.
  */
 export function AccountsOverviewCard({ baseCurrency, convert }: { baseCurrency: string; convert: AmountConverter }) {
-  const { accounts, handleDragEnd } = useReorderableAccounts();
+  const { accounts, archivedAccounts, handleDragEnd } = useReorderableAccounts();
   const createAccount = useCreateAccount();
 
   const sensors = useSensors(
@@ -86,7 +88,7 @@ export function AccountsOverviewCard({ baseCurrency, convert }: { baseCurrency: 
         hiddenCount > 0 ? <span className="text-muted-foreground text-xs">{hiddenCount} hidden from totals</span> : null
       }
     >
-      {accounts.length === 0 ? (
+      {accounts.length === 0 && archivedAccounts.length === 0 ? (
         <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
           <WalletIcon className="size-7 text-muted-foreground" />
           <div>
@@ -108,6 +110,21 @@ export function AccountsOverviewCard({ baseCurrency, convert }: { baseCurrency: 
             </div>
           </SortableContext>
         </DndContext>
+      )}
+      {archivedAccounts.length > 0 && (
+        <Collapsible className={cn(accounts.length > 0 && "border-t")}>
+          <CollapsibleTrigger className="flex w-full items-center gap-1.5 px-4 py-2.5 text-muted-foreground text-sm transition-colors hover:text-foreground">
+            <ChevronDown className="size-3.5 transition-transform [[data-closed]_&]:-rotate-90" />
+            Archived ({archivedAccounts.length})
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <div className="divide-y border-t">
+              {archivedAccounts.map((account) => (
+                <AccountBalanceRow key={account.id} account={account} />
+              ))}
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
       )}
     </SectionCard>
   );

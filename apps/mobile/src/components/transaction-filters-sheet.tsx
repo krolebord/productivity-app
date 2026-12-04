@@ -36,7 +36,13 @@ export function TransactionFiltersSheet({
   filters: TransactionFilters;
   onChange: (filters: TransactionFilters) => void;
   onClose: () => void;
-  accounts: readonly { id: string; labelText: string; labelColor: string; currency: string }[];
+  accounts: readonly {
+    id: string;
+    labelText: string;
+    labelColor: string;
+    currency: string;
+    archivedAt: number | null;
+  }[];
   currencies: readonly string[];
   categories: readonly string[];
 }) {
@@ -73,10 +79,13 @@ export function TransactionFiltersSheet({
           <SelectField
             label="Account"
             value={filters.accountId ?? ""}
-            options={accounts.map((account) => ({
+            options={[
+              ...accounts.filter((account) => account.archivedAt == null),
+              ...accounts.filter((account) => account.archivedAt != null),
+            ].map((account) => ({
               value: account.id,
               label: account.labelText || "Untitled",
-              description: account.currency,
+              description: account.archivedAt == null ? account.currency : `${account.currency} · archived`,
               leading: <ColorDot color={account.labelColor} />,
             }))}
             onChange={(accountId) => patch({ accountId: accountId || undefined })}

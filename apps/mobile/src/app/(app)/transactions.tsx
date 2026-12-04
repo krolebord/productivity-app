@@ -406,6 +406,7 @@ function AccountHeaderCard({
         {converted !== null && (
           <Text className="text-muted-foreground text-xs">≈ {formatBalance(converted, baseCurrency)}</Text>
         )}
+        {account.archivedAt != null && <Text className="mt-1 text-muted-foreground text-xs">Archived</Text>}
         {hidden && <Text className="mt-1 text-muted-foreground text-xs">Hidden from totals</Text>}
         {account.description ? (
           <Text numberOfLines={2} className="mt-1 text-muted-foreground text-sm">
