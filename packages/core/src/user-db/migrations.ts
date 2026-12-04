@@ -757,7 +757,10 @@ export const syncDbSchema = defineSyncSchema({
         rangeMode: t.enum(["days", "cycle"]).default("days"),
         rangeDays: t.integer().default(30).describe('Trailing length when rangeMode is "days".'),
         cycleDay: t.integer().default(25).describe("Cycle start day of month."),
-        baseCurrency: t.text().default("USD").describe("Dashboard totals currency."),
+        baseCurrency: t
+          .text()
+          .default("USD")
+          .describe("Dashboard totals currency; convert to it for totals across currencies."),
         timeZone: t
           .text()
           .default("")
