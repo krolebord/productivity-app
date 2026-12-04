@@ -1,6 +1,7 @@
 import { type ContractRouterClient, oc } from "@orpc/contract";
 import { z } from "zod";
 import { isAssistantModelId, isAssistantReasoningEffort } from "../agent/models";
+import { ProposalSnapshotSchema } from "../agent/transaction-proposal";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES, uploadTotalBytes } from "../agent/uploads";
 import { APP_CURRENCIES } from "../currency/currencies";
 import { isValidTimeZone } from "../time-zone";
@@ -157,6 +158,8 @@ export const apiContract = {
             /** The conversation's effort as the client shows it; omitted by clients from before it could change. */
             reasoningEffort: z.string().refine(isAssistantReasoningEffort, "Unknown reasoning effort.").optional(),
             files: turnFilesInput,
+            /** The user's edits in the chat's latest transaction proposal card. */
+            proposalSnapshot: ProposalSnapshotSchema.optional(),
           })
           .refine(hasTurnContent, { message: "Message is empty." }),
       )

@@ -1,3 +1,11 @@
+import {
+  KEEP_ANSWER,
+  PROPOSAL_TRANSACTION_TYPES,
+  type ProposalFlag,
+  type ProposalFlagOption,
+  type ProposalRowFields,
+  type ProposalTransactionType,
+} from "@productivity/core/agent/transaction-proposal";
 import { useAccountChoices } from "@productivity/core/data/accounts";
 import {
   useCategoryImportanceCounts,
@@ -18,7 +26,14 @@ import {
 } from "@productivity/core/transactions";
 import { useDb } from "@productivity/core/user-db/db-context";
 import { useStore } from "@tanstack/react-form";
-import { ArrowBigUpIcon, ArrowLeftRightIcon, CornerDownLeftIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import {
+  ArrowBigUpIcon,
+  ArrowLeftRightIcon,
+  CornerDownLeftIcon,
+  PlusIcon,
+  SparklesIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { create } from "zustand";
 import { combine } from "zustand/middleware";
@@ -41,11 +56,22 @@ type TransactionDialogDraft = {
   type?: TransactionType;
 };
 
+/** A row of an assistant's transaction proposal: edited here, saved back to the card instead of the ledger. */
+export type TransactionDialogProposalRow = {
+  values: ProposalRowFields;
+  flag: ProposalFlag | null;
+  onSave: (values: ProposalRowFields) => void;
+  onAnswer: (option: ProposalFlagOption) => void;
+  /** Opens the next flagged row; absent when there is none. */
+  onNext?: () => void;
+};
+
 type TransactionDialogState = {
   draft: TransactionDialogDraft | null;
   isOpen: boolean;
-  mode: "create" | "edit" | null;
+  mode: "create" | "edit" | "proposal" | null;
   openRevision: number;
+  proposalRow: TransactionDialogProposalRow | null;
   transactionId: string | null;
 };
 
@@ -60,16 +86,18 @@ export const useTransactionDialogStore = create(
       mode: null,
       transactionId: null,
       draft: null,
+      proposalRow: null,
       openRevision: 0,
     } as TransactionDialogState,
     (set, get) => ({
-      close: () => set({ isOpen: false, mode: null, draft: null }),
+      close: () => set({ isOpen: false, mode: null, draft: null, proposalRow: null }),
       openCreate: (draft?: TransactionDialogDraft) =>
         set({
           isOpen: true,
           mode: "create",
           transactionId: null,
           draft: { ...defaultDraft, ...draft },
+          proposalRow: null,
           openRevision: get().openRevision + 1,
         }),
       openEdit: (transactionId: string) =>
@@ -78,6 +106,16 @@ export const useTransactionDialogStore = create(
           mode: "edit",
           transactionId,
           draft: null,
+          proposalRow: null,
+          openRevision: get().openRevision + 1,
+        }),
+      openProposalRow: (proposalRow: TransactionDialogProposalRow) =>
+        set({
+          isOpen: true,
+          mode: "proposal",
+          transactionId: null,
+          draft: null,
+          proposalRow,
           openRevision: get().openRevision + 1,
         }),
     }),
@@ -106,7 +144,8 @@ const DEFAULT_IMPORTANCE: ImportanceTier = "flexible";
 const DIALOG_PARTS = { Title: DialogTitle, Description: DialogDescription };
 const DRAWER_PARTS = { Title: DrawerTitle, Description: DrawerDescription };
 
-function getDialogTitle(mode: "create" | "edit" | null, type: TransactionType | undefined) {
+function getDialogTitle(mode: TransactionDialogState["mode"], type: TransactionType | undefined) {
+  if (mode === "proposal") return "Proposed transaction";
   if (mode === "edit") {
     return type === "adjustment" ? "Edit adjustment" : "Edit transaction";
   }
@@ -232,12 +271,12 @@ function SwapButton({ onClick }: { onClick: () => void }) {
 function TransactionDialogContent({ amountInputRef }: { amountInputRef: RefObject<HTMLInputElement | null> }) {
   const db = useDb();
   const createAccount = useCreateAccount();
-  const { draft, mode, transactionId } = useTransactionDialogStore();
+  const { draft, mode, transactionId, proposalRow } = useTransactionDialogStore();
   const { Title, Description } = useIsDesktop() ? DIALOG_PARTS : DRAWER_PARTS;
   const closeDialog = useTransactionDialogStore((state) => state.close);
   const notesRef = useRef<HTMLTextAreaElement>(null);
   const addMoreRef = useRef(false);
-  const importanceTouchedRef = useRef(mode === "edit");
+  const importanceTouchedRef = useRef(mode !== "create");
 
   const deleteConfirm = useInlineConfirm({
     onConfirm: () => {
@@ -248,7 +287,13 @@ function TransactionDialogContent({ amountInputRef }: { amountInputRef: RefObjec
   });
 
   const existingTransaction = useTransaction(transactionId);
-  const accounts = useAccountChoices([existingTransaction?.accountId, existingTransaction?.counterpartyAccountId]);
+  const proposed = mode === "proposal" ? proposalRow?.values : undefined;
+  const accounts = useAccountChoices([
+    existingTransaction?.accountId,
+    existingTransaction?.counterpartyAccountId,
+    proposed?.accountId,
+    proposed?.counterpartyAccountId,
+  ]);
   const offered = (accountId: string | undefined) =>
     accounts.some((account) => account.id === accountId) ? accountId : undefined;
   const draftAccountId = offered(draft?.accountId);
@@ -259,35 +304,69 @@ function TransactionDialogContent({ amountInputRef }: { amountInputRef: RefObjec
   const importanceByCategory = useMemo(() => inferCategoryImportance(importanceRows), [importanceRows]);
 
   const existing = mode === "edit" ? existingTransaction : undefined;
-  const selectedType = (existing?.type ?? draft?.type ?? "expense") as TransactionType;
+  const selectedType = (proposed?.type ?? existing?.type ?? draft?.type ?? "expense") as TransactionType;
   const fallbackAccountId = accounts[0]?.id ?? "";
   const fallbackTransferAccountId =
     accounts.find((account) => account.id !== (draftAccountId ?? fallbackAccountId))?.id ?? "";
-  const [showNotes, setShowNotes] = useState(Boolean(existing?.notes));
+  const [showNotes, setShowNotes] = useState(Boolean(existing?.notes || proposed?.notes));
 
   const form = useAppForm({
     validationLogic: createDynamicValidationLogic(),
     validators: dynamicZodValidators(createTransactionFormSchema(accounts.length)),
-    defaultValues: {
-      accountId: existing?.accountId ?? draftAccountId ?? fallbackAccountId,
-      amount: existing
-        ? existing.type === "adjustment"
-          ? String(existing.amount)
-          : String(Math.abs(Number(existing.amount)))
-        : "",
-      category: existing?.category ?? "",
-      importance: existing?.importance ?? "",
-      counterpartyAccountId: existing?.counterpartyAccountId ?? draftCounterpartyAccountId ?? fallbackTransferAccountId,
-      counterpartyAmount: existing ? String(Math.abs(Number(existing.counterpartyAmount ?? 0))) : "",
-      effectiveAt: formatDateTimeLocal(existing?.effectiveAt ?? Date.now()),
-      notes: existing?.notes ?? "",
-      title: existing?.title ?? "",
-      type: selectedType,
-    },
+    defaultValues: proposed
+      ? {
+          accountId: proposed.accountId,
+          amount: String(proposed.amount),
+          category: proposed.category,
+          importance: proposed.importance ?? "",
+          counterpartyAccountId: proposed.counterpartyAccountId || fallbackTransferAccountId,
+          counterpartyAmount: String(proposed.counterpartyAmount ?? proposed.amount),
+          effectiveAt: formatDateTimeLocal(proposed.effectiveAt),
+          notes: proposed.notes,
+          title: proposed.title,
+          type: selectedType,
+        }
+      : {
+          accountId: existing?.accountId ?? draftAccountId ?? fallbackAccountId,
+          amount: existing
+            ? existing.type === "adjustment"
+              ? String(existing.amount)
+              : String(Math.abs(Number(existing.amount)))
+            : "",
+          category: existing?.category ?? "",
+          importance: existing?.importance ?? "",
+          counterpartyAccountId:
+            existing?.counterpartyAccountId ?? draftCounterpartyAccountId ?? fallbackTransferAccountId,
+          counterpartyAmount: existing ? String(Math.abs(Number(existing.counterpartyAmount ?? 0))) : "",
+          effectiveAt: formatDateTimeLocal(existing?.effectiveAt ?? Date.now()),
+          notes: existing?.notes ?? "",
+          title: existing?.title ?? "",
+          type: selectedType,
+        },
     onSubmit: ({ value }) => {
       const addMore = addMoreRef.current;
       addMoreRef.current = false;
       const effectiveAt = parseDateTimeLocal(value.effectiveAt);
+
+      if (mode === "proposal" && proposalRow) {
+        const type = value.type as ProposalTransactionType;
+        const isTransfer = type === "transfer";
+        proposalRow.onSave({
+          type,
+          amount: Number.parseFloat(value.amount),
+          accountId: value.accountId,
+          counterpartyAccountId: isTransfer ? value.counterpartyAccountId : "",
+          counterpartyAmount: isTransfer ? Number.parseFloat(value.counterpartyAmount || value.amount) : null,
+          title: value.title.trim(),
+          category: isTransfer ? "" : value.category.trim(),
+          importance: type === "expense" && value.importance ? (value.importance as ImportanceTier) : null,
+          notes: value.notes.trim(),
+          effectiveAt,
+        });
+        if (addMore && proposalRow.onNext) proposalRow.onNext();
+        else closeDialog();
+        return;
+      }
       const baseInput = {
         accountId: value.accountId,
         effectiveAt,
@@ -485,7 +564,11 @@ function TransactionDialogContent({ amountInputRef }: { amountInputRef: RefObjec
         if (event.metaKey || event.ctrlKey) {
           event.preventDefault();
           submit(false);
-        } else if (event.shiftKey && mode === "create" && !(event.target instanceof HTMLTextAreaElement)) {
+        } else if (
+          event.shiftKey &&
+          (mode === "create" || (mode === "proposal" && proposalRow?.onNext)) &&
+          !(event.target instanceof HTMLTextAreaElement)
+        ) {
           event.preventDefault();
           submit(true);
         }
@@ -494,9 +577,20 @@ function TransactionDialogContent({ amountInputRef }: { amountInputRef: RefObjec
       <Title className="sr-only">{getDialogTitle(mode, currentType)}</Title>
       <Description className="sr-only">Create or edit a balance-affecting transaction.</Description>
 
+      {mode === "proposal" && proposalRow?.flag && (
+        <ProposalFlagBlock
+          flag={proposalRow.flag}
+          onAnswer={(option) => {
+            proposalRow.onAnswer(option);
+            if (proposalRow.onNext) proposalRow.onNext();
+            else closeDialog();
+          }}
+        />
+      )}
+
       <div className="flex justify-center">
         <div role="radiogroup" aria-label="Transaction type" className="flex gap-0.5 rounded-lg bg-muted p-0.5">
-          {TRANSACTION_TYPES.map((type) => {
+          {(mode === "proposal" ? PROPOSAL_TRANSACTION_TYPES : TRANSACTION_TYPES).map((type) => {
             const style = TRANSACTION_TYPE_STYLE[type];
             const Icon = style.icon;
             const isActive = currentType === type;
@@ -783,6 +877,21 @@ function TransactionDialogContent({ amountInputRef }: { amountInputRef: RefObjec
             )}
           </Button>
         )}
+        {mode === "proposal" && proposalRow?.onNext && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!canSubmit}
+            onClick={() => submit(true)}
+            className="h-11 md:h-9"
+          >
+            Save &amp; next
+            <Kbd className="hidden text-muted-foreground md:inline-flex">
+              <ArrowBigUpIcon className="size-3" />
+              <CornerDownLeftIcon className="size-3" />
+            </Kbd>
+          </Button>
+        )}
         {mode === "create" && (
           <Button
             type="button"
@@ -804,13 +913,40 @@ function TransactionDialogContent({ amountInputRef }: { amountInputRef: RefObjec
           disabled={!canSubmit}
           className={cn("h-11 flex-1 md:h-9 md:flex-none", SUBMIT_CLASS[currentType])}
         >
-          {mode === "edit" ? "Save" : "Create"}
+          {mode === "create" ? "Create" : "Save"}
           <Kbd className="hidden border-current/30 opacity-80 md:inline-flex">
             <CornerDownLeftIcon className="size-3" />
           </Kbd>
         </Button>
       </div>
     </form>
+  );
+}
+
+function ProposalFlagBlock({ flag, onAnswer }: { flag: ProposalFlag; onAnswer: (option: ProposalFlagOption) => void }) {
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50/60 px-3 py-2.5 dark:border-amber-900/60 dark:bg-amber-950/20">
+      <p className="text-sm">
+        <SparklesIcon className="mr-1.5 inline size-3.5 text-primary" />
+        {flag.note}
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {flag.options.map((option) => (
+          <Button key={option.label} type="button" size="sm" variant="outline" onClick={() => onAnswer(option)}>
+            {option.label}
+          </Button>
+        ))}
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          title="Keep as proposed"
+          onClick={() => onAnswer(KEEP_ANSWER)}
+        >
+          Keep
+        </Button>
+      </div>
+    </div>
   );
 }
 

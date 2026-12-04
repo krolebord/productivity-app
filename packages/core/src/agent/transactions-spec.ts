@@ -51,6 +51,11 @@ export const TransactionsSpecSchema = z.object({
     ),
 });
 
+/** What the agent's renderTransactions tool accepts; stored specs may still hold inline items. */
+export const TransactionRefsSpecSchema = TransactionsSpecSchema.extend({
+  items: z.array(RefItem).min(1).max(50).describe("Existing transactions to render, in order."),
+});
+
 export type TransactionsSpec = z.infer<typeof TransactionsSpecSchema>;
 export type TransactionRefItem = z.infer<typeof RefItem>;
 export type TransactionInlineItem = z.infer<typeof InlineItem>;

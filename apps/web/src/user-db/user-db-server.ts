@@ -323,6 +323,32 @@ export class UserDbServer extends Server<Env> {
     ).rows;
   }
 
+  /** The user's data a transaction proposal is validated against; `ids` are checked for existence. */
+  getProposalContext(ids: string[]) {
+    const accounts = this.syncDb.executeKysely((q) =>
+      q.selectFrom("account").select(["id", "currency", "labelText"]),
+    ).rows;
+    const categories = this.syncDb
+      .executeKysely((q) => q.selectFrom("transaction_entry").select("category").distinct().where("category", "!=", ""))
+      .rows.map((row) => row.category);
+    const importanceRows = this.syncDb.executeKysely((q) =>
+      q
+        .selectFrom("transaction_entry")
+        .select((eb) => ["category", "importance", eb.fn.count<number>("id").as("count")])
+        .where("type", "=", "expense")
+        .where("category", "!=", "")
+        .where("importance", "is not", null)
+        .groupBy(["category", "importance"]),
+    ).rows;
+    const existingIds =
+      ids.length === 0
+        ? []
+        : this.syncDb
+            .executeKysely((q) => q.selectFrom("transaction_entry").select("id").where("id", "in", ids))
+            .rows.map((row) => row.id);
+    return { accounts, categories, importanceRows, existingIds };
+  }
+
   async getConversation(id: string): Promise<ConversationItem | null> {
     const [row] = this.syncDb.executeKysely((q) => q.selectFrom("conversation").selectAll().where("id", "=", id)).rows;
     return row ?? null;

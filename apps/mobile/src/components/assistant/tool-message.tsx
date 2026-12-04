@@ -1,6 +1,7 @@
 import { findBuiltinSkill } from "@productivity/core/agent/builtin-skills";
 import type { ConversationTurnFile } from "@productivity/core/agent/conversation-files";
 import { formatFileSize } from "@productivity/core/agent/format";
+import { PROPOSAL_TOOL_NAME } from "@productivity/core/agent/proposal-edits";
 import {
   CONTEXT_SUMMARY_TOOL_NAME,
   downloadFileFromData,
@@ -29,6 +30,7 @@ import { shareAssistantDownload } from "../../lib/assistant-download";
 import { Icon } from "../ui/icon";
 import { ChartCard } from "./chart-card";
 import { ToolChip, ToolErrorChip } from "./tool-chip";
+import { TransactionProposalCard } from "./transaction-proposal-card";
 import { TransactionsCard } from "./transactions-card";
 
 /** A bad spec shouldn't take the whole transcript down with it. */
@@ -258,7 +260,14 @@ export function ToolMessage({ message, conversationId }: { message: Conversation
       </CardBoundary>
     );
   }
-  if (toolName === CONTEXT_SUMMARY_TOOL_NAME) {
+  if (toolName === PROPOSAL_TOOL_NAME && !failed) {
+    return (
+      <CardBoundary fallback={<ToolErrorChip label="Could not show the proposed transactions" />} resetKey={data}>
+        <TransactionProposalCard data={data} />
+      </CardBoundary>
+    );
+  }
+  if (toolName === CONTEXT_SUMMARY_TOOL_NAME || toolName === PROPOSAL_TOOL_NAME) {
     return <ToolChip icon="check" failed={failed} label={toolLabel(toolName)} />;
   }
   return <ToolChip icon="check" failed={failed} label={toolName || "tool"} mono />;

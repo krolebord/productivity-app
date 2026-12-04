@@ -74,6 +74,7 @@ const TOOL_LABELS: Record<string, string> = {
   execute: "Ran code",
   renderChart: "Drew a chart",
   renderTransactions: "Listed transactions",
+  proposeTransactions: "Proposed transactions",
   saveDownload: "Saved a file",
 };
 

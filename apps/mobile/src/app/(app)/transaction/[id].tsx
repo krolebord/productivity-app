@@ -1,3 +1,11 @@
+import {
+  KEEP_ANSWER,
+  PROPOSAL_TRANSACTION_TYPES,
+  type ProposalFlag,
+  type ProposalFlagOption,
+  type ProposalRowFields,
+  type ProposalTransactionType,
+} from "@productivity/core/agent/transaction-proposal";
 import { useAccountChoices } from "@productivity/core/data/accounts";
 import {
   useCategoryImportanceCounts,
@@ -23,6 +31,7 @@ import { format, isSameYear, isToday, isYesterday } from "date-fns";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { type RefObject, useMemo, useRef, useState } from "react";
 import { Alert, Keyboard, Platform, Pressable, Text, type TextInputInstance, View } from "react-native";
+import { AnswerButton } from "../../../components/assistant/transaction-proposal-card";
 import { useAskAssistant, useAssistantEnabled } from "../../../components/assistant-button";
 import { DateTimeSheet } from "../../../components/date-time-field";
 import { EditorShell } from "../../../components/item-editor";
@@ -37,6 +46,7 @@ import { IconButton } from "../../../components/ui/icon-button";
 import { Input } from "../../../components/ui/input";
 import { ColorDot, SelectSheet } from "../../../components/ui/select-sheet";
 import { IMPORTANCE_STYLE, parseAmountInput, TRANSACTION_TYPE_STYLE } from "../../../lib/finance";
+import { type ProposalRowEditing, useProposalRowEditing } from "../../../lib/proposal-edits";
 import { cn } from "../../../lib/utils";
 
 const DEFAULT_IMPORTANCE: ImportanceTier = "flexible";
@@ -78,9 +88,25 @@ export default function TransactionScreen() {
   // `type` presets a new entry, as the overview's Expense / Income / Transfer actions do.
   const { id, accountId, type } = useLocalSearchParams<{ id: string; accountId?: string; type?: string }>();
   const router = useRouter();
-  const isNew = id === "new";
+  const isProposal = id === "proposal";
+  const isNew = id === "new" || isProposal;
   const existing = useTransaction(isNew ? null : id);
-  const accounts = useAccountChoices([existing?.accountId, existing?.counterpartyAccountId]);
+  const proposal = useProposalRowEditing();
+  const accounts = useAccountChoices([
+    existing?.accountId,
+    existing?.counterpartyAccountId,
+    proposal?.values.accountId,
+    proposal?.values.counterpartyAccountId,
+  ]);
+
+  if (isProposal && !proposal) {
+    return (
+      <View className="flex-1 bg-background">
+        <SheetHeader title="Proposed transaction" onDone={() => router.back()} />
+        <EmptyState icon="slash" title="This proposal is no longer open" />
+      </View>
+    );
+  }
 
   if (!isNew && !existing) {
     return (
@@ -96,6 +122,17 @@ export default function TransactionScreen() {
         <SheetHeader title="Transaction" onDone={() => router.back()} />
         <EmptyState icon="credit-card" title="Add an account first" />
       </View>
+    );
+  }
+  if (isProposal && proposal) {
+    return (
+      <TransactionForm
+        key={proposal.revision}
+        existing={undefined}
+        proposal={proposal}
+        defaultAccountId={proposal.values.accountId}
+        defaultType={proposal.values.type}
+      />
     );
   }
   return (
@@ -114,7 +151,22 @@ function initialState(
   defaultAccountId: string,
   otherAccountId: string,
   defaultType: TransactionType,
-) {
+  proposed: ProposalRowFields | undefined,
+): FormState {
+  if (proposed) {
+    return {
+      type: proposed.type,
+      accountId: proposed.accountId,
+      counterpartyAccountId: proposed.counterpartyAccountId || otherAccountId,
+      amount: String(proposed.amount),
+      counterpartyAmount: String(proposed.counterpartyAmount ?? proposed.amount),
+      effectiveAt: new Date(proposed.effectiveAt),
+      title: proposed.title,
+      category: proposed.category,
+      importance: proposed.importance,
+      notes: proposed.notes,
+    };
+  }
   return {
     type: (existing?.type as TransactionType | undefined) ?? defaultType,
     accountId: existing?.accountId ?? defaultAccountId,
@@ -178,12 +230,38 @@ function toInput(form: FormState, needsCounterpartyAmount: boolean): Transaction
   }
 }
 
+/** A proposal row's values as the card stores them: positive amounts, fields only for their type. */
+function toProposalValues(form: FormState, needsCounterpartyAmount: boolean): ProposalRowFields {
+  const type = form.type as ProposalTransactionType;
+  const amount = parseAmountInput(form.amount);
+  const transfer = type === "transfer";
+  return {
+    type,
+    amount,
+    accountId: form.accountId,
+    counterpartyAccountId: transfer ? form.counterpartyAccountId : "",
+    counterpartyAmount: transfer
+      ? needsCounterpartyAmount
+        ? parseAmountInput(form.counterpartyAmount)
+        : amount
+      : null,
+    title: form.title.trim(),
+    category: transfer ? "" : form.category.trim(),
+    importance: type === "expense" ? form.importance : null,
+    notes: form.notes.trim(),
+    effectiveAt: form.effectiveAt.getTime(),
+  };
+}
+
 function TransactionForm({
   existing,
+  proposal,
   defaultAccountId,
   defaultType,
 }: {
   existing: TransactionRow | undefined;
+  /** A row of an assistant's proposal: saved back to its card instead of the ledger. */
+  proposal?: ProposalRowEditing;
   defaultAccountId: string;
   defaultType: TransactionType;
 }) {
@@ -191,16 +269,23 @@ function TransactionForm({
   const router = useRouter();
   const assistantEnabled = useAssistantEnabled();
   const ask = useAskAssistant();
-  const accounts = useAccountChoices([existing?.accountId, existing?.counterpartyAccountId]);
+  const accounts = useAccountChoices([
+    existing?.accountId,
+    existing?.counterpartyAccountId,
+    proposal?.values.accountId,
+    proposal?.values.counterpartyAccountId,
+  ]);
   const categories = useRecentTransactionCategories();
   const importanceRows = useCategoryImportanceCounts();
   const otherAccountId = accounts.find((account) => account.id !== defaultAccountId)?.id ?? "";
-  const [initial] = useState<FormState>(() => initialState(existing, defaultAccountId, otherAccountId, defaultType));
+  const [initial] = useState<FormState>(() =>
+    initialState(existing, defaultAccountId, otherAccountId, defaultType, proposal?.values),
+  );
   const [form, setForm] = useState<FormState>(initial);
-  const [importanceTouched, setImportanceTouched] = useState(existing != null);
+  const [importanceTouched, setImportanceTouched] = useState(existing != null || proposal != null);
   const [error, setError] = useState<string | null>(null);
   const [savedCount, setSavedCount] = useState(0);
-  const [showNotes, setShowNotes] = useState(Boolean(existing?.notes));
+  const [showNotes, setShowNotes] = useState(Boolean(existing?.notes || proposal?.values.notes));
   const [picker, setPicker] = useState<Picker | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   // Outlives `picker`, so the account sheet's title and checkmark don't change while it slides out.
@@ -214,7 +299,7 @@ function TransactionForm({
   // for. Keep it constant: Android reads it at attach time, so turning it off right after the first
   // render cancels it. It also refocuses the amount when a transfer switches between one and two
   // amounts, which is where typing continues anyway.
-  const autoFocusAmount = !existing;
+  const autoFocusAmount = !existing && !proposal;
 
   const importanceByCategory = useMemo(() => inferCategoryImportance(importanceRows), [importanceRows]);
 
@@ -293,6 +378,10 @@ function TransactionForm({
       setError(message);
       return false;
     }
+    if (proposal) {
+      proposal.onSave(toProposalValues(form, needsCounterpartyAmount));
+      return true;
+    }
     try {
       const input = toInput(form, needsCounterpartyAmount);
       if (existing) updateTransaction(db.db, existing.id, input);
@@ -306,6 +395,11 @@ function TransactionForm({
 
   const save = (addAnother = false) => {
     if (unchanged || !persist()) return;
+    if (proposal) {
+      if (addAnother && proposal.onNext) proposal.onNext();
+      else router.back();
+      return;
+    }
     if (!existing && addAnother) {
       // Keeps the type, accounts, category and date for a run of similar entries, as the web's
       // "Create & add another" does.
@@ -382,7 +476,7 @@ function TransactionForm({
       toolbarClassName="gap-3"
       header={
         <SheetHeader
-          title={screenTitle(existing != null, form.type)}
+          title={proposal ? "Proposed transaction" : screenTitle(existing != null, form.type)}
           onCancel={() => router.back()}
           actions={
             existing && (
@@ -402,7 +496,18 @@ function TransactionForm({
       // Save sits on the keyboard, under the thumb: this is the form people fill in most, often several in a row.
       toolbar={
         <>
-          {!existing && (
+          {proposal?.onNext && (
+            <View className="flex-1">
+              <Button
+                variant="outline"
+                label="Save & next"
+                accessibilityLabel="Save and open the next flagged transaction"
+                onPress={() => save(true)}
+                disabled={saveDisabled}
+              />
+            </View>
+          )}
+          {!existing && !proposal && (
             <View className="flex-1">
               <Button
                 variant="outline"
@@ -419,7 +524,22 @@ function TransactionForm({
         </>
       }
     >
-      <TypeToggle value={form.type} onChange={changeType} />
+      {proposal?.flag && (
+        <ProposalFlagBlock
+          flag={proposal.flag}
+          onAnswer={(option) => {
+            proposal.onAnswer(option);
+            if (proposal.onNext) proposal.onNext();
+            else router.back();
+          }}
+        />
+      )}
+
+      <TypeToggle
+        value={form.type}
+        types={proposal ? PROPOSAL_TRANSACTION_TYPES : TRANSACTION_TYPES}
+        onChange={changeType}
+      />
 
       {needsCounterpartyAmount ? (
         <View className="items-center gap-3">
@@ -625,10 +745,18 @@ function TransactionForm({
 }
 
 /** Expense / Income / Transfer / Adjust, each with its icon and tinted when active, as on the web. */
-function TypeToggle({ value, onChange }: { value: TransactionType; onChange: (type: TransactionType) => void }) {
+function TypeToggle({
+  value,
+  types,
+  onChange,
+}: {
+  value: TransactionType;
+  types: readonly TransactionType[];
+  onChange: (type: TransactionType) => void;
+}) {
   return (
     <View accessibilityRole="radiogroup" className="flex-row gap-0.5 rounded-lg bg-muted p-0.5">
-      {TRANSACTION_TYPES.map((type) => {
+      {types.map((type) => {
         const style = TRANSACTION_TYPE_STYLE[type];
         const active = type === value;
         // Adjustments are rare, so the fourth option is icon-only to keep the labels readable.
@@ -722,6 +850,29 @@ function AmountInput({
         />
       </View>
       {currency && <Text className="text-base text-muted-foreground">{currency}</Text>}
+    </View>
+  );
+}
+
+/** The assistant's question about a proposed row, with its quick answers; answering moves on. */
+function ProposalFlagBlock({ flag, onAnswer }: { flag: ProposalFlag; onAnswer: (option: ProposalFlagOption) => void }) {
+  return (
+    <View className="gap-2.5 rounded-lg border border-amber-300 bg-amber-50/60 px-3 py-2.5 dark:border-amber-900/60 dark:bg-amber-950/20">
+      <View className="flex-row items-start gap-1.5">
+        <MaterialIcon name="creation" size={14} colorClassName="accent-primary" className="mt-0.5" />
+        <Text className="min-w-0 shrink text-foreground text-sm">{flag.note}</Text>
+      </View>
+      <View className="flex-row flex-wrap gap-1.5">
+        {[...flag.options, KEEP_ANSWER].map((option) => (
+          <AnswerButton
+            key={option.label}
+            size="md"
+            label={option === KEEP_ANSWER ? "Keep" : option.label}
+            accessibilityLabel={option === KEEP_ANSWER ? "Keep as proposed" : undefined}
+            onPress={() => onAnswer(option)}
+          />
+        ))}
+      </View>
     </View>
   );
 }

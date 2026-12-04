@@ -28,7 +28,8 @@ import {
   resolveAssistantReasoningEffort,
 } from "@productivity/core/agent/models";
 import { CONTEXT_SUMMARY_TOOL_NAME } from "@productivity/core/agent/tool-messages";
-import { TransactionsSpecSchema } from "@productivity/core/agent/transactions-spec";
+import { describeProposalSnapshot, type ProposalSnapshot } from "@productivity/core/agent/transaction-proposal";
+import { TransactionRefsSpecSchema } from "@productivity/core/agent/transactions-spec";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES } from "@productivity/core/agent/uploads";
 import {
   type ConversationItem,
@@ -51,6 +52,7 @@ import {
 } from "./conversation-projection";
 import { copyLegacyShellWorkspace } from "./legacy-workspace";
 import { posthogTelemetry } from "./posthog-telemetry";
+import { createProposalTools } from "./transaction-proposals";
 import { createWebTools } from "./web-tools";
 
 const TURN_BUDGET_USD = 0.5;
@@ -169,7 +171,7 @@ function skillManifestEntry(skill: { name: string; title: string; whenToUse: str
   const header = skill.whenToUse ? `When to use: ${skill.whenToUse}\n\n` : "";
   return {
     name: skill.name,
-    description: skill.whenToUse ? `${title} — ${skill.whenToUse}` : title,
+    description: skill.whenToUse ? `${title} - ${skill.whenToUse}` : title,
     body: `# ${title}\n\n${header}${skill.instructions}`,
   };
 }
@@ -538,6 +540,7 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
     text: string;
     reasoningEffort?: string;
     files?: WorkspaceUploadInput[];
+    proposalSnapshot?: ProposalSnapshot;
   }): Promise<{ accepted: boolean; error?: undefined } | { accepted?: undefined; error: AssistantTurnError }> {
     const stub = await this.getUserDbStub();
     const conversation = await stub.getConversation(this.getConversationId());
@@ -554,6 +557,7 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
         text: input.text,
         files: input.files ?? [],
         reasoningEffort: reasoningEffort !== conversation?.reasoningEffort ? reasoningEffort : null,
+        proposalSnapshot: input.proposalSnapshot,
       },
       false,
     );
@@ -568,6 +572,7 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
       files: WorkspaceUploadInput[];
       /** Set on the conversation along with the turn; null leaves it unchanged. */
       reasoningEffort?: AssistantReasoningEffort | null;
+      proposalSnapshot?: ProposalSnapshot;
     },
     allowRunning: boolean,
   ): Promise<{ accepted: boolean; error?: undefined } | { accepted?: undefined; error: AssistantTurnError }> {
@@ -626,7 +631,12 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
     this.turnNextSeq = seq + 1;
     this.setState({ ...this.state, nextSeq: this.turnNextSeq });
 
-    const modelText = userTurnModelText(prompt, uploaded, sentAtPrompt(now, timeZone));
+    const modelText = userTurnModelText(
+      prompt,
+      uploaded,
+      sentAtPrompt(now, timeZone),
+      input.proposalSnapshot ? describeProposalSnapshot(input.proposalSnapshot) : "",
+    );
 
     try {
       const submission = await this.submitMessages(
@@ -809,10 +819,11 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
       "For multi-step analysis or coordinated changes, use the execute tool to write JavaScript that calls tools.getDbSchema(), tools.queryDb(), and tools.mutateDb().",
       "You also have a workspace filesystem for temporary files and multi-step scratch work: use the read, ls, find, grep, write, edit, and delete tools directly, or the same tools as tools.write() etc. inside execute.",
       "When the user wants a file to download (CSV, JSON, report, etc.), first write it to the workspace (with the write tool, or tools.write() inside execute), then call saveDownload with that file's path to make it downloadable from the chat.",
-      "To visualize data, call the renderChart tool. Aggregate and group the data first (with queryDb or execute) and embed only the final summarized points in the spec — keep the number of points and series small. After rendering a chart, briefly describe what it shows in text; do not also paste the full underlying data as a table.",
-      "To show the user individual transactions, call the renderTransactions tool instead of a markdown table. Prefer `ref` items that reference real transaction_entry rows by id (query them first); use `inline` items only for transactions that do not exist in the database. After rendering, keep any accompanying text brief; do not also repeat the same rows as a table.",
-      "Use the web_search tool for current events, external facts, prices, or anything outside the user's own data — never for the user's notes/accounts/transactions, which live in the database. Search only when the answer genuinely depends on up-to-date or external information. When you rely on a search result, cite it inline as a markdown link; if the user asks for sources, list the relevant URLs.",
-      "Use the web_extract tool to read the full content of specific URLs — for example to go deeper on a promising web_search result or a link the user provides.",
+      "To visualize data, call the renderChart tool. Aggregate and group the data first (with queryDb or execute) and embed only the final summarized points in the spec - keep the number of points and series small. After rendering a chart, briefly describe what it shows in text; do not also paste the full underlying data as a table.",
+      "To show the user existing transactions, call the renderTransactions tool instead of a markdown table, referencing rows by id (query them first). After rendering, keep any accompanying text brief; do not also repeat the same rows as a table.",
+      "To add several new transactions the user should check first, such as an import, call proposeTransactions: the user reviews and edits them in a card and approves it, then you write the approved rows with mutateDb.",
+      "Use the web_search tool for current events, external facts, prices, or anything outside the user's own data - never for the user's notes/accounts/transactions, which live in the database. Search only when the answer genuinely depends on up-to-date or external information. When you rely on a search result, cite it inline as a markdown link; if the user asks for sources, list the relevant URLs.",
+      "Use the web_extract tool to read the full content of specific URLs - for example to go deeper on a promising web_search result or a link the user provides.",
       "You keep durable memories about the user across all conversations. When the user states a lasting preference, rule, or fact worth recalling later (a budget, a recurring categorization rule, how they like answers formatted), call remember with a short note. Do not remember one-off or trivial details, data already in the database, or secrets. Avoid duplicates: if a similar memory already exists in your remembered context, revise it with update_memory instead of adding another. Use forget when the user no longer wants something remembered.",
       "Your available skills are reusable playbooks for recurring tasks, each with a name and when-to-use. When a request matches one, load it with activate_skill before acting, then follow its steps, adapting to the situation.",
       "When the user asks to save what you just did as a reusable skill, call create_skill with a name, a whenToUse trigger, and generalized step-by-step instructions (no hard-coded ids or one-off values). It is saved as pending for the user to review and activate.",
@@ -836,10 +847,11 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
     return {
       ...dbTools,
       ...createWebTools(this.env.TAVILY_API_KEY),
+      ...createProposalTools(() => this.getUserDbStub()),
       remember: tool({
         description: [
           "Save a small, durable memory about the user that persists across all conversations.",
-          "Use for lasting preferences, rules, or facts — not one-off details, data already in the database, or secrets.",
+          "Use for lasting preferences, rules, or facts - not one-off details, data already in the database, or secrets.",
           "Keep it short and general. Check your remembered context first; revise an existing memory with update_memory instead of duplicating.",
         ].join("\n"),
         inputSchema: z.object({
@@ -909,7 +921,7 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
       saveDownload: tool({
         description: [
           "Make an existing workspace file downloadable by the user directly in the chat.",
-          "First create the file — with the write tool, or tools.write() inside execute — then call this with the file's path.",
+          "First create the file - with the write tool, or tools.write() inside execute - then call this with the file's path.",
           "Do not paste file contents here; pass only the path. The file is copied into the downloads area and returned as a downloadable link.",
         ].join("\n"),
         inputSchema: z.object({
@@ -939,11 +951,10 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
       renderTransactions: tool({
         description: [
           "Render a list of transactions inline in the chat, using the app's native transaction cards.",
-          "Prefer `ref` items that reference real transaction_entry rows by id (query them first with queryDb): they stay clickable and always reflect the user's real data.",
-          "Use `inline` items only for transactions that do not exist in the database (hypothetical, projected, or computed). Give a positive `amount`; the sign is derived from `type`.",
-          "Prefer this over a markdown table whenever you are showing the user individual transactions.",
+          "Each item references an existing transaction_entry row by id (query them first with queryDb), so it stays clickable and reflects the user's real data.",
+          "Prefer this over a markdown table whenever you are showing the user individual transactions. For new transactions the user should review before adding, use proposeTransactions.",
         ].join("\n"),
-        inputSchema: TransactionsSpecSchema,
+        inputSchema: TransactionRefsSpecSchema,
         execute: async (spec) => ({ rendered: true, count: spec.items.length }),
       }),
     };

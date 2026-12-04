@@ -61,6 +61,7 @@ const submitTurn = api.submitTurn
       text: input.text,
       reasoningEffort: input.reasoningEffort,
       files: await workspaceUploadsFromFiles(input.files),
+      proposalSnapshot: input.proposalSnapshot,
     });
     if (result.error) {
       throwAssistantError(errors, result.error);

@@ -23,6 +23,7 @@ import {
   preferredConversationReasoningEffort,
   resolveAssistantModelId,
 } from "@productivity/core/agent/models";
+import { latestProposal, PROPOSAL_TOOL_NAME, proposalEntry } from "@productivity/core/agent/proposal-edits";
 import {
   assistantDownloadPath,
   downloadFileFromData,
@@ -42,6 +43,7 @@ import {
   type WebToolPayload,
   webToolSummary,
 } from "@productivity/core/agent/tool-messages";
+import type { ProposalSnapshot, TransactionProposal } from "@productivity/core/agent/transaction-proposal";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES, uploadTotalBytes } from "@productivity/core/agent/uploads";
 import { conversationTitle } from "@productivity/core/conversation-list";
 import {
@@ -92,14 +94,17 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { type ClipboardEvent, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { type ClipboardEvent, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { Streamdown } from "streamdown";
 import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom";
 import { AssistantHeaderActions } from "@/components/assistant/assistant-header-actions";
 import { ChatsBackButton, ConversationList } from "@/components/assistant/conversation-list";
+import { ProposalChatContext } from "@/components/assistant/proposal-chat-context";
+import { ProposalComposerBar } from "@/components/assistant/proposal-composer-bar";
 import { useAssistantStore } from "@/lib/assistant-store";
 import { useAuth } from "@/lib/auth-client";
+import { pendingProposalSnapshot, useProposalEditsStore } from "@/lib/proposal-edits-store";
 import { useAssistantNavigation } from "@/lib/use-assistant-navigation";
 import { useAssistantSurface, useIsAssistantPage } from "@/lib/use-assistant-surface";
 import { useBottomInset } from "@/lib/use-bottom-inset";
@@ -144,6 +149,7 @@ type ConversationIdentity = Pick<ConversationRow, "id" | "title">;
 // Recharts is heavy; keep it out of the main bundle until a chart is rendered.
 const ChartCard = lazy(() => import("./chart-card"));
 const TransactionsCard = lazy(() => import("./transactions-card"));
+const TransactionProposalCard = lazy(() => import("./transaction-proposal-card"));
 
 function getExtensionForMediaType(mediaType: string) {
   switch (mediaType) {
@@ -456,6 +462,7 @@ const DETAILED_TOOL_NAMES = new Set([
   "create_skill",
   "renderChart",
   "renderTransactions",
+  PROPOSAL_TOOL_NAME,
 ]);
 
 type ToolRowItem = { message: ConversationMessageItem; count: number };
@@ -515,6 +522,19 @@ function ToolRow({
       <ErrorBoundary fallback={<ChartErrorChip />} onError={logChartError} resetKeys={[data]}>
         <Suspense fallback={<ToolCallChip name={toolName} failed={false} />}>
           <ChartCard spec={spec} />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
+  if (toolName === PROPOSAL_TOOL_NAME && !failed) {
+    return (
+      <ErrorBoundary
+        fallback={<ToolCallChip name={toolName} failed={false} />}
+        onError={logChartError}
+        resetKeys={[data]}
+      >
+        <Suspense fallback={<ToolCallChip name={toolName} failed={false} />}>
+          <TransactionProposalCard data={data} />
         </Suspense>
       </ErrorBoundary>
     );
@@ -1108,6 +1128,11 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
 
   const messages = useConversationMessages(conversationId);
   const groups = groupMessageRows(messages);
+  const proposal = useMemo(() => latestProposal(messages), [messages]);
+  const proposalOpen = useProposalEditsStore(
+    (state) => proposal !== null && proposalEntry(state.byProposal, proposal.proposalId).status === "open",
+  );
+  const proposalId = proposal?.proposalId ?? null;
 
   // Opening the sidebar does not wake the agent. Ping it so onStart can copy a
   // pre-sqlite transcript into conversation_message. Skip brand-new empty chats.
@@ -1150,6 +1175,14 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
   const locked = conversation !== null || submitLock != null;
   const effortLocked = conversation === null && submitLock != null;
   const turnError = conversation?.turnStatus === "error" ? conversation.turnError : "";
+
+  const [proposalImport, setImport] = useState<{ proposalId: string; started: boolean; failed: boolean } | null>(null);
+  useEffect(() => {
+    if (!proposalImport || proposalImport.failed) return;
+    if (isWorking && !proposalImport.started) setImport({ ...proposalImport, started: true });
+    else if (!isWorking && proposalImport.started)
+      setImport(conversation?.turnStatus === "error" ? { ...proposalImport, failed: true } : null);
+  }, [isWorking, proposalImport, conversation?.turnStatus]);
   function warmAgent() {
     if (!isWorking) warmAssistantAgent(conversationId);
   }
@@ -1171,13 +1204,52 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
     if (useAssistantStore.getState().submitLocks[conversationId]) return;
 
     setUploadError(null);
-    setRpcError(null);
     if (uploadTotalBytes(selectedFiles) > MAX_UPLOAD_BYTES) {
       setUploadError("Combined upload is too large.");
       return;
     }
 
-    const files = selectedFiles;
+    void sendTurn({
+      text,
+      files: selectedFiles,
+      proposalSnapshot: pendingProposalSnapshot(proposal),
+      fromComposer: true,
+    });
+  }
+
+  async function approveProposal(approved: TransactionProposal) {
+    if (isWorking || useAssistantStore.getState().submitLocks[conversationId]) return;
+    const snapshot = pendingProposalSnapshot(approved, "approved");
+    if (!snapshot) return;
+    const count = snapshot.rows.filter((row) => row.included).length;
+    if (count === 0) return;
+    const { setStatus } = useProposalEditsStore.getState();
+    setStatus(approved.proposalId, "approved");
+    setImport({ proposalId: approved.proposalId, started: false, failed: false });
+    const sent = await sendTurn({
+      text: `Approved - import ${count === 1 ? "this transaction" : `these ${count} transactions`}.`,
+      files: [],
+      proposalSnapshot: snapshot,
+      fromComposer: false,
+    });
+    if (!sent) {
+      setStatus(approved.proposalId, "open");
+      setImport(null);
+    }
+  }
+
+  function sendTurn({
+    text,
+    files,
+    proposalSnapshot,
+    fromComposer,
+  }: {
+    text: string;
+    files: File[];
+    proposalSnapshot: ProposalSnapshot | null;
+    fromComposer: boolean;
+  }): Promise<boolean> {
+    setRpcError(null);
     const lock: SubmitLock = {
       kind: "sync",
       messageId: generateId(),
@@ -1185,20 +1257,31 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
     };
     setSubmitLock(conversationId, lock);
 
+    let settle: (sent: boolean) => void = () => {};
+    const settled = new Promise<boolean>((resolve) => {
+      settle = resolve;
+    });
     const onSuccess = (result: { accepted: boolean }) => {
       if (!result.accepted) {
         releaseOwnedLock(lock);
+        settle(false);
         return;
       }
       const { activeConversationId } = useAssistantStore.getState();
-      if (shouldClearComposerAfterSubmit({ submittedConversationId: conversationId, activeConversationId })) {
+      if (
+        fromComposer &&
+        shouldClearComposerAfterSubmit({ submittedConversationId: conversationId, activeConversationId })
+      ) {
         setInput("");
         setSelectedFiles([]);
       }
+      if (proposalSnapshot) useProposalEditsStore.getState().markSent(proposalSnapshot.proposalId);
+      settle(true);
     };
     const onError = (error: unknown) => {
       releaseOwnedLock(lock);
       setRpcError(rpcErrorMessage(error));
+      settle(false);
     };
 
     if (conversation) {
@@ -1209,6 +1292,7 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
           text,
           reasoningEffort: conversation.reasoningEffort ?? undefined,
           files,
+          proposalSnapshot: proposalSnapshot ?? undefined,
         },
         { onSuccess, onError },
       );
@@ -1225,6 +1309,7 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
         { onSuccess, onError },
       );
     }
+    return settled;
   }
 
   function cancel() {
@@ -1257,7 +1342,7 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
     addFiles(files);
   }
 
-  return (
+  const chat = (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
       <StickToBottom className="relative min-h-0 flex-1 overflow-y-auto" resize="smooth" initial="instant">
         <StickToBottom.Content className={cn("flex flex-col gap-4 p-3", isPage && "max-md:pb-32")}>
@@ -1344,6 +1429,7 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
             dragging && "border-primary border-dashed ring-3 ring-primary/20",
           )}
         >
+          {proposal && <ProposalComposerBar proposal={proposal} />}
           {selectedFiles.length > 0 && (
             <InputGroupAddon align="block-start" className="cursor-default px-2 pt-2">
               <AttachmentGroup className="w-full gap-2">
@@ -1372,7 +1458,9 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
                 submit();
               }
             }}
-            placeholder={dragging ? "Drop files to attach" : "Send a message…"}
+            placeholder={
+              dragging ? "Drop files to attach" : proposalOpen ? "Import, or ask for edits…" : "Send a message…"
+            }
             rows={2}
             className="max-h-40 min-h-14 px-3"
           />
@@ -1425,6 +1513,20 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
         </InputGroup>
       </form>
     </div>
+  );
+
+  return (
+    <ProposalChatContext.Provider
+      value={{
+        latestProposalId: proposalId,
+        busy: isWorking,
+        approveProposal,
+        importingProposalId: proposalImport && !proposalImport.failed ? proposalImport.proposalId : null,
+        failedImportProposalId: proposalImport?.failed ? proposalImport.proposalId : null,
+      }}
+    >
+      {chat}
+    </ProposalChatContext.Provider>
   );
 }
 

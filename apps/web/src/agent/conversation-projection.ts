@@ -34,8 +34,8 @@ export function sentAtPrompt(now: number, timeZone: string): string {
   return `Sent ${weekday} ${dateKeyInZone(now, zone)} ${timeInZone(now, zone)} (${label})`;
 }
 
-export function userTurnModelText(text: string, files: readonly ConversationTurnFile[], sentAt: string): string {
-  return [text.trim(), workspaceFilesPrompt(files), sentAt].filter(Boolean).join("\n\n");
+export function userTurnModelText(text: string, files: readonly ConversationTurnFile[], ...notes: string[]): string {
+  return [text.trim(), workspaceFilesPrompt(files), ...notes].filter(Boolean).join("\n\n");
 }
 
 export function toolProjectionId(sessionMessageId: string, toolCallId: string) {
@@ -113,6 +113,8 @@ function toolPayloadData(toolName: string, input: unknown, output: unknown): str
       return jsonData(inputRecord?.chart ?? input);
     case "renderTransactions":
       return jsonData(input);
+    case "proposeTransactions":
+      return jsonData(output);
     case "saveDownload":
       return jsonData(output);
     case "web_search":

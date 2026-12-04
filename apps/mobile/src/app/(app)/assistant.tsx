@@ -13,6 +13,8 @@ import {
   preferredConversationReasoningEffort,
   resolveAssistantModelId,
 } from "@productivity/core/agent/models";
+import { PROPOSAL_TOOL_NAME, parseProposal } from "@productivity/core/agent/proposal-edits";
+import type { ProposalSnapshot, TransactionProposal } from "@productivity/core/agent/transaction-proposal";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES, uploadTotalBytes } from "@productivity/core/agent/uploads";
 import { conversationTitle, summarizeConversationActivity } from "@productivity/core/conversation-list";
 import {
@@ -28,7 +30,7 @@ import { useDb } from "@productivity/core/user-db/db-context";
 import type { ConversationItem, ConversationMessageItem } from "@productivity/core/user-db/migrations";
 import { generateId } from "@sqlite-sync/core";
 import { useIsFocused, useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -41,6 +43,7 @@ import {
   Text,
   type TextInputInstance,
   View,
+  type ViewInstance,
 } from "react-native";
 import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -56,6 +59,8 @@ import {
   confirmDeleteConversation,
   useDeleteConversation,
 } from "../../components/assistant/conversation-list";
+import { ProposalChatContext, proposalTargetKey } from "../../components/assistant/proposal-chat-context";
+import { ProposalComposerBar } from "../../components/assistant/proposal-composer-bar";
 import { SkillStarters } from "../../components/assistant/skill-starters";
 import { ToolMessage } from "../../components/assistant/tool-message";
 import { Markdown } from "../../components/markdown";
@@ -80,6 +85,12 @@ import {
 } from "../../lib/assistant-chats";
 import { type PickedFile, pickDocuments, pickImages, toUploadFile } from "../../lib/assistant-uploads";
 import { setPreference, usePreference } from "../../lib/preferences";
+import {
+  markProposalSent,
+  pendingProposalSnapshot,
+  setProposalStatus,
+  useProposalEntry,
+} from "../../lib/proposal-edits";
 import { useConnectionBanner } from "../../lib/use-connection-banner";
 
 // Within this distance of the end, new content keeps the transcript pinned to the bottom.
@@ -289,6 +300,8 @@ function Chat({
   const listRef = useRef<FlatListInstance>(null);
   const inputRef = useRef<TextInputInstance>(null);
   const backfillRef = useRef(false);
+  const scrollOffsetRef = useRef(0);
+  const proposalTargets = useRef(new Map<string, ViewInstance>()).current;
 
   const lockMessageSynced = useConversationMessageExists(submitLock?.messageId);
 
@@ -313,6 +326,23 @@ function Chat({
   const locked = conversation !== null || submitLock != null;
   const effortLocked = conversation === null && submitLock != null;
   const turnError = conversation?.turnStatus === "error" ? conversation.turnError : "";
+
+  // Newest first, like `messages`: the latest proposal call and where it sits in the transcript.
+  const proposalIndex = messages.findIndex(
+    (message) => message.kind === "tool" && message.toolName === PROPOSAL_TOOL_NAME && message.toolState === "done",
+  );
+  const proposalData = proposalIndex >= 0 ? messages[proposalIndex].data : null;
+  const proposal = useMemo(() => (proposalData ? parseProposal(proposalData) : null), [proposalData]);
+  const proposalOpen = useProposalEntry(proposal?.proposalId ?? "").status === "open" && proposal !== null;
+
+  // From the Import tap until the agent's turn ends, so the card can say "Importing…".
+  const [proposalImport, setImport] = useState<{ proposalId: string; started: boolean; failed: boolean } | null>(null);
+  useEffect(() => {
+    if (!proposalImport || proposalImport.failed) return;
+    if (isWorking && !proposalImport.started) setImport({ ...proposalImport, started: true });
+    else if (!isWorking && proposalImport.started)
+      setImport(conversation?.turnStatus === "error" ? { ...proposalImport, failed: true } : null);
+  }, [isWorking, proposalImport, conversation?.turnStatus]);
 
   // Drop the lock once the turn has moved past it, so the next send starts clean.
   useEffect(() => {
@@ -382,17 +412,29 @@ function Chat({
       setUploadError("Combined upload is too large.");
       return;
     }
+    // Cleared up front: comparing against the sent text after the request lost to keyboards
+    // still committing a word, which left the composer full.
+    setAssistantDraft(conversationId, "");
+    setAssistantFiles(conversationId, []);
+    inputRef.current?.clear();
+
+    const sentOk = await sendTurn(text, sentFiles, pendingProposalSnapshot(proposal));
+    if (!sentOk) {
+      // Give the message back unless something new was typed in the meantime.
+      setAssistantDraft(conversationId, (current) => current || sent);
+      setAssistantFiles(conversationId, (current) => [...sentFiles, ...current]);
+    }
+  };
+
+  /** Sends a turn; false (with the error shown) when it wasn't accepted. */
+  const sendTurn = async (text: string, sentFiles: readonly PickedFile[], snapshot: ProposalSnapshot | null) => {
+    setRpcError(null);
     const lock: SubmitLock = {
       kind: "sync",
       messageId: generateId(),
       submittedUpdatedAt: conversation?.updatedAt ?? null,
     };
     setAssistantSubmitLock(conversationId, lock);
-    // Cleared up front: comparing against the sent text after the request lost to keyboards
-    // still committing a word, which left the composer full.
-    setAssistantDraft(conversationId, "");
-    setAssistantFiles(conversationId, []);
-    inputRef.current?.clear();
     scrollToBottom();
 
     const uploads = sentFiles.map(toUploadFile);
@@ -404,6 +446,7 @@ function Chat({
             text,
             reasoningEffort: conversation.reasoningEffort ?? undefined,
             files: uploads,
+            proposalSnapshot: snapshot ?? undefined,
           })
         : api.assistant.startConversation({
             conversationId,
@@ -417,9 +460,59 @@ function Chat({
     if (error || !data.accepted) {
       clearAssistantSubmitLock(conversationId, lock);
       if (error) setRpcError(rpcErrorMessage(error));
-      // Give the message back unless something new was typed in the meantime.
-      setAssistantDraft(conversationId, (current) => current || sent);
-      setAssistantFiles(conversationId, (current) => [...sentFiles, ...current]);
+      return false;
+    }
+    if (snapshot) markProposalSent(snapshot.proposalId);
+    return true;
+  };
+
+  const approveProposal = async (approved: TransactionProposal) => {
+    if (offline || isRunning || isLockHolding(getAssistantChat(conversationId).lock)) return;
+    const snapshot = pendingProposalSnapshot(approved, "approved");
+    const count = snapshot?.rows.filter((row) => row.included).length ?? 0;
+    if (!snapshot || count === 0) return;
+    setProposalStatus(approved.proposalId, "approved");
+    setImport({ proposalId: approved.proposalId, started: false, failed: false });
+    const sentOk = await sendTurn(
+      `Approved - import ${count === 1 ? "this transaction" : `these ${count} transactions`}.`,
+      [],
+      snapshot,
+    );
+    if (!sentOk) {
+      setProposalStatus(approved.proposalId, "open");
+      setImport(null);
+    }
+  };
+
+  const registerTarget = (key: string, view: ViewInstance | null) => {
+    if (view) proposalTargets.set(key, view);
+    else proposalTargets.delete(key);
+  };
+
+  /**
+   * Scrolls the transcript so a card ("start": its top at the top) or a row ("center") is in view.
+   * The list mounts only rows near the viewport, so it first brings the card's message in, then
+   * measures on screen: positions in an inverted list don't map to offsets directly.
+   */
+  const reveal = (key: string, align: "start" | "center") => {
+    if (proposalIndex < 0) return;
+    const adjust = () => {
+      const target = proposalTargets.get(key);
+      const list = listRef.current;
+      if (!target || !list) return;
+      list.getNativeScrollRef()?.measureInWindow((_listX: number, listY: number, _w: number, listHeight: number) =>
+        target.measureInWindow((_x, y, _width, height) => {
+          const desired = align === "start" ? listY + 12 : listY + Math.max(12, (listHeight - height) / 2);
+          // Content moving down the screen means scrolling back, which is a larger offset in an inverted list.
+          const offset = Math.max(0, scrollOffsetRef.current + (desired - y));
+          list.scrollToOffset({ offset, animated: true });
+        }),
+      );
+    };
+    if (proposalTargets.has(key)) adjust();
+    else {
+      listRef.current?.scrollToIndex({ index: proposalIndex, animated: false, viewPosition: 0.5 });
+      setTimeout(adjust, 100);
     }
   };
 
@@ -432,174 +525,199 @@ function Chat({
   const errorMessage = uploadError ?? rpcError ?? turnError;
 
   return (
-    <View className="flex-1">
+    <ProposalChatContext.Provider
+      value={{
+        latestProposalId: proposal?.proposalId ?? null,
+        busy: isWorking,
+        approveProposal,
+        importingProposalId: proposalImport && !proposalImport.failed ? proposalImport.proposalId : null,
+        failedImportProposalId: proposalImport?.failed ? proposalImport.proposalId : null,
+        registerTarget,
+      }}
+    >
       <View className="flex-1">
-        {messages.length === 0 && !isWorking ? (
-          <ScrollView
-            className="flex-1"
-            contentContainerClassName="grow justify-center gap-2 px-4 py-4"
-            keyboardDismissMode="interactive"
-            keyboardShouldPersistTaps="handled"
-          >
-            <EmptyState
-              icon="message-circle"
-              title="Ask anything"
-              description="About your notes, accounts, or plans."
-            />
-            <SkillStarters onPick={(skill) => appendToAssistantDraft(conversationId, skillStarterPrompt(skill))} />
-          </ScrollView>
-        ) : (
-          // Inverted: the list starts at, and stays anchored to, its newest message, including
-          // when the keyboard or the composer resizes it, and only mounts the rows near the
-          // viewport. Scrolling up to its end reads older messages.
-          <FlatList
-            ref={listRef}
-            inverted
-            data={messages}
-            keyExtractor={(message) => message.id}
-            className="flex-1"
-            // A transcript shorter than the screen starts at the top (the end of an inverted list).
-            contentContainerClassName="grow justify-end px-4 pt-4 pb-1"
-            keyboardDismissMode="interactive"
-            keyboardShouldPersistTaps="handled"
-            scrollEventThrottle={100}
-            onScroll={({ nativeEvent }) => setAtBottom(nativeEvent.contentOffset.y < STICK_TO_BOTTOM_THRESHOLD)}
-            // Scrolled back, what's on screen stays put while replies arrive or grow below it;
-            // near the bottom, the list follows the newest one. Anchored on the message before
-            // the newest (index 1): the newest grows in place while it streams, which moves the
-            // ones before it but not itself, so anchoring on it would let its own text slide.
-            maintainVisibleContentPosition={{
-              minIndexForVisible: 1,
-              autoscrollToTopThreshold: STICK_TO_BOTTOM_THRESHOLD,
-            }}
-            onEndReachedThreshold={0.5}
-            onEndReached={loadOlder}
-            renderItem={({ item, index }) => (
-              <MessageRow
-                message={item}
-                conversationId={conversationId}
-                // Text grows in place while the turn runs; only the newest message can still be streaming.
-                streaming={isRunning && index === 0}
+        <View className="flex-1">
+          {messages.length === 0 && !isWorking ? (
+            <ScrollView
+              className="flex-1"
+              contentContainerClassName="grow justify-center gap-2 px-4 py-4"
+              keyboardDismissMode="interactive"
+              keyboardShouldPersistTaps="handled"
+            >
+              <EmptyState
+                icon="message-circle"
+                title="Ask anything"
+                description="About your notes, accounts, or plans."
               />
-            )}
-            // The header of an inverted list is below its newest message.
-            ListHeaderComponent={
-              isWorking ? (
-                <View className="flex-row items-center gap-2 pb-3">
-                  <ActivityIndicator size="small" colorClassName="accent-muted-foreground" />
-                  <Text className="text-muted-foreground text-sm">Thinking…</Text>
-                </View>
-              ) : undefined
-            }
-          />
-        )}
-        {!atBottom && messages.length > 0 && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Scroll to bottom"
-            onPress={scrollToBottom}
-            className="absolute bottom-3 size-9 items-center justify-center self-center rounded-full border border-border bg-card shadow-md active:bg-muted"
-          >
-            <Icon name="arrow-down" size={18} colorClassName="accent-foreground" />
-          </Pressable>
-        )}
-      </View>
-
-      {!!errorMessage && (
-        <View className="mx-4 mb-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2">
-          <Text className="text-destructive text-xs">{errorMessage}</Text>
-        </View>
-      )}
-
-      <View
-        className="gap-1.5 border-border border-t pt-2"
-        style={{ paddingBottom: keyboardVisible ? 8 : insets.bottom + 8 }}
-      >
-        <AttachmentChips
-          files={files}
-          onRemove={(index) => setAssistantFiles(conversationId, (current) => current.filter((_, i) => i !== index))}
-        />
-        <View className="flex-row items-center px-2">
-          <View className="min-w-0 shrink flex-row items-center gap-1">
-            <ModelPicker
-              model={model}
-              locked={locked}
-              onSelect={(next: AssistantModelId) => setPreference("assistantModel", next)}
+              <SkillStarters onPick={(skill) => appendToAssistantDraft(conversationId, skillStarterPrompt(skill))} />
+            </ScrollView>
+          ) : (
+            // Inverted: the list starts at, and stays anchored to, its newest message, including
+            // when the keyboard or the composer resizes it, and only mounts the rows near the
+            // viewport. Scrolling up to its end reads older messages.
+            <FlatList
+              ref={listRef}
+              inverted
+              data={messages}
+              keyExtractor={(message) => message.id}
+              className="flex-1"
+              // A transcript shorter than the screen starts at the top (the end of an inverted list).
+              contentContainerClassName="grow justify-end px-4 pt-4 pb-1"
+              keyboardDismissMode="interactive"
+              keyboardShouldPersistTaps="handled"
+              scrollEventThrottle={100}
+              onScroll={({ nativeEvent }) => {
+                scrollOffsetRef.current = nativeEvent.contentOffset.y;
+                setAtBottom(nativeEvent.contentOffset.y < STICK_TO_BOTTOM_THRESHOLD);
+              }}
+              onScrollToIndexFailed={({ averageItemLength, index }) =>
+                listRef.current?.scrollToOffset({ offset: averageItemLength * index, animated: false })
+              }
+              // Scrolled back, what's on screen stays put while replies arrive or grow below it;
+              // near the bottom, the list follows the newest one. Anchored on the message before
+              // the newest (index 1): the newest grows in place while it streams, which moves the
+              // ones before it but not itself, so anchoring on it would let its own text slide.
+              maintainVisibleContentPosition={{
+                minIndexForVisible: 1,
+                autoscrollToTopThreshold: STICK_TO_BOTTOM_THRESHOLD,
+              }}
+              onEndReachedThreshold={0.5}
+              onEndReached={loadOlder}
+              renderItem={({ item, index }) => (
+                <MessageRow
+                  message={item}
+                  conversationId={conversationId}
+                  // Text grows in place while the turn runs; only the newest message can still be streaming.
+                  streaming={isRunning && index === 0}
+                />
+              )}
+              // The header of an inverted list is below its newest message.
+              ListHeaderComponent={
+                isWorking ? (
+                  <View className="flex-row items-center gap-2 pb-3">
+                    <ActivityIndicator size="small" colorClassName="accent-muted-foreground" />
+                    <Text className="text-muted-foreground text-sm">Thinking…</Text>
+                  </View>
+                ) : undefined
+              }
             />
-            {modelSupportsSelectableReasoning(model) && (
-              <ReasoningEffortPicker
-                effort={reasoningEffort}
-                efforts={getModelReasoningEfforts(model)}
-                locked={effortLocked}
-                onSelect={(next: AssistantReasoningEffort) =>
-                  conversation
-                    ? setConversationReasoningEffort(db.db, conversation.id, next)
-                    : setPreference("assistantReasoningEffort", next)
-                }
+          )}
+          {!atBottom && messages.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Scroll to bottom"
+              onPress={scrollToBottom}
+              className="absolute bottom-3 size-9 items-center justify-center self-center rounded-full border border-border bg-card shadow-md active:bg-muted"
+            >
+              <Icon name="arrow-down" size={18} colorClassName="accent-foreground" />
+            </Pressable>
+          )}
+        </View>
+
+        {!!errorMessage && (
+          <View className="mx-4 mb-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2">
+            <Text className="text-destructive text-xs">{errorMessage}</Text>
+          </View>
+        )}
+
+        <View
+          className="gap-1.5 border-border border-t pt-2"
+          style={{ paddingBottom: keyboardVisible ? 8 : insets.bottom + 8 }}
+        >
+          {proposal && (
+            <ProposalComposerBar
+              proposal={proposal}
+              disabled={offline}
+              onShowCard={() => reveal(proposalTargetKey(proposal.proposalId), "start")}
+              onShowRow={(rowId) => reveal(proposalTargetKey(proposal.proposalId, rowId), "center")}
+            />
+          )}
+          <AttachmentChips
+            files={files}
+            onRemove={(index) => setAssistantFiles(conversationId, (current) => current.filter((_, i) => i !== index))}
+          />
+          <View className="flex-row items-center px-2">
+            <View className="min-w-0 shrink flex-row items-center gap-1">
+              <ModelPicker
+                model={model}
+                locked={locked}
+                onSelect={(next: AssistantModelId) => setPreference("assistantModel", next)}
+              />
+              {modelSupportsSelectableReasoning(model) && (
+                <ReasoningEffortPicker
+                  effort={reasoningEffort}
+                  efforts={getModelReasoningEfforts(model)}
+                  locked={effortLocked}
+                  onSelect={(next: AssistantReasoningEffort) =>
+                    conversation
+                      ? setConversationReasoningEffort(db.db, conversation.id, next)
+                      : setPreference("assistantReasoningEffort", next)
+                  }
+                />
+              )}
+            </View>
+            {conversation && !offline && <ContextUsageRing contextTokens={conversation.contextTokens} />}
+            {offline && (
+              <View className="ml-auto shrink-0 flex-row items-center gap-1 px-1.5">
+                <Icon name="wifi-off" size={12} colorClassName="accent-muted-foreground" />
+                <Text className="text-muted-foreground text-xs">Offline, can't send</Text>
+              </View>
+            )}
+          </View>
+          <View className="flex-row items-end gap-1 px-2">
+            <IconButton
+              icon="paperclip"
+              label="Attach files"
+              onPress={() => setAttachOpen(true)}
+              disabled={isWorking || files.length >= MAX_UPLOAD_FILES}
+              iconClassName="accent-muted-foreground"
+            />
+            <Input
+              ref={inputRef}
+              value={input}
+              onChangeText={(text) => {
+                setAssistantDraft(conversationId, text);
+                warm();
+              }}
+              placeholder={proposalOpen ? "Import, or ask for edits…" : "Message"}
+              multiline
+              className="max-h-32 min-h-10 flex-1 rounded-2xl bg-muted px-4 pt-2.5 pb-2.5"
+            />
+            {canStop ? (
+              <IconButton
+                icon="square"
+                label="Stop generating"
+                onPress={() => void cancel()}
+                className="bg-muted"
+                size={16}
+              />
+            ) : (
+              <IconButton
+                icon="arrow-up"
+                label="Send message"
+                onPress={() => void submit()}
+                disabled={offline || isWorking || (!input.trim() && files.length === 0)}
+                className="bg-primary"
+                iconClassName="accent-primary-foreground"
               />
             )}
           </View>
-          {conversation && !offline && <ContextUsageRing contextTokens={conversation.contextTokens} />}
-          {offline && (
-            <View className="ml-auto shrink-0 flex-row items-center gap-1 px-1.5">
-              <Icon name="wifi-off" size={12} colorClassName="accent-muted-foreground" />
-              <Text className="text-muted-foreground text-xs">Offline, can't send</Text>
-            </View>
-          )}
         </View>
-        <View className="flex-row items-end gap-1 px-2">
-          <IconButton
-            icon="paperclip"
-            label="Attach files"
-            onPress={() => setAttachOpen(true)}
-            disabled={isWorking || files.length >= MAX_UPLOAD_FILES}
-            iconClassName="accent-muted-foreground"
-          />
-          <Input
-            ref={inputRef}
-            value={input}
-            onChangeText={(text) => {
-              setAssistantDraft(conversationId, text);
-              warm();
-            }}
-            placeholder="Message"
-            multiline
-            className="max-h-32 min-h-10 flex-1 rounded-2xl bg-muted px-4 pt-2.5 pb-2.5"
-          />
-          {canStop ? (
-            <IconButton
-              icon="square"
-              label="Stop generating"
-              onPress={() => void cancel()}
-              className="bg-muted"
-              size={16}
-            />
-          ) : (
-            <IconButton
-              icon="arrow-up"
-              label="Send message"
-              onPress={() => void submit()}
-              disabled={offline || isWorking || (!input.trim() && files.length === 0)}
-              className="bg-primary"
-              iconClassName="accent-primary-foreground"
-            />
-          )}
-        </View>
+        <ActionSheet
+          visible={attachOpen}
+          title="Attach"
+          onClose={() => setAttachOpen(false)}
+          items={[
+            {
+              label: "Photo library",
+              icon: "image",
+              onPress: () => void pick(() => pickImages(MAX_UPLOAD_FILES - files.length)),
+            },
+            { label: "Files", icon: "file", onPress: () => void pick(pickDocuments) },
+          ]}
+        />
       </View>
-      <ActionSheet
-        visible={attachOpen}
-        title="Attach"
-        onClose={() => setAttachOpen(false)}
-        items={[
-          {
-            label: "Photo library",
-            icon: "image",
-            onPress: () => void pick(() => pickImages(MAX_UPLOAD_FILES - files.length)),
-          },
-          { label: "Files", icon: "file", onPress: () => void pick(pickDocuments) },
-        ]}
-      />
-    </View>
+    </ProposalChatContext.Provider>
   );
 }
 
