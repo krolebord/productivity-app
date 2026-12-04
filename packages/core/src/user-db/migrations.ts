@@ -596,9 +596,7 @@ export const syncDbSchema = defineSyncSchema({
         .integer()
         .nullable()
         .default(null)
-        .describe(
-          "Null if active. Archived accounts are closed: they keep their history and still count in every total, but don't use them for new transactions or imports.",
-        ),
+        .describe("Set when closed: keeps history and counts in totals; don't use for new entries."),
       createdAt: t.integer(),
     }),
     transaction_entry: t
