@@ -21,6 +21,7 @@ import { conversationTurnFilesData } from "@productivity/core/agent/conversation
 import {
   type AssistantModelId,
   type AssistantReasoningEffort,
+  assistantModelProviderRouting,
   DEFAULT_ASSISTANT_MODEL,
   getModelReasoningEfforts,
   preferredConversationReasoningEffort,
@@ -233,6 +234,7 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
     return openrouter.chat(modelId, {
       usage: { include: true },
       ...(reasoningEffort ? { reasoning: { effort: reasoningEffort } } : {}),
+      ...assistantModelProviderRouting(modelId),
       // OpenRouter routes a session_id to one provider, so a chat's steps keep hitting its prompt cache.
       extraBody: { session_id: conversationId, prompt_cache_key: conversationId },
     });

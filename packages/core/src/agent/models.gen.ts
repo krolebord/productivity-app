@@ -4,30 +4,8 @@ import type { AssistantModel, AssistantModelId } from "./models";
 
 export const ASSISTANT_MODELS = [
   {
-    id: "meta/muse-spark-1.3-contributor",
-    label: "Muse Spark 1.3",
-    inputModalities: [
-      "text",
-      "image",
-      "file",
-      "video"
-    ],
-    pricing: {
-      inputPerMillion: 0.1,
-      outputPerMillion: 0.2,
-      cacheReadPerMillion: 0.002
-    },
-    supportedReasoningEfforts: [
-      "low",
-      "medium",
-      "high",
-      "xhigh"
-    ],
-    reasoningEffort: "medium"
-  },
-  {
-    id: "meta/muse-ember",
-    label: "Muse Ember",
+    id: "meta/muse-ember-1.1",
+    label: "Muse Ember 1.1",
     inputModalities: [
       "text",
       "image",
@@ -36,17 +14,45 @@ export const ASSISTANT_MODELS = [
       "video"
     ],
     pricing: {
-      inputPerMillion: 0.1,
-      outputPerMillion: 0.5,
-      cacheReadPerMillion: 0.004
+      inputPerMillion: 0.07,
+      outputPerMillion: 0.35,
+      cacheReadPerMillion: 0.002
     },
+    intelligenceScore: 41,
     supportedReasoningEfforts: [
       "low",
       "medium",
       "high",
       "xhigh"
     ],
-    reasoningEffort: "medium"
+    reasoningEffort: "medium",
+    aliases: [
+      "meta/muse-spark-1.3-contributor"
+    ]
+  },
+  {
+    id: "deepseek/deepseek-v4.1-flash-1214",
+    label: "DeepSeek V4.1 Flash",
+    inputModalities: [
+      "text",
+      "image"
+    ],
+    pricing: {
+      inputPerMillion: 0.15,
+      outputPerMillion: 0.6,
+      cacheReadPerMillion: 0.003
+    },
+    intelligenceScore: 41,
+    supportedReasoningEfforts: [
+      "low",
+      "high"
+    ],
+    reasoningEffort: "high",
+    providers: [
+      "fireworks",
+      "crusoe/fp8",
+      "cohere/fp8"
+    ]
   },
   {
     id: "anthropic/claude-haiku-5.5",
@@ -61,7 +67,7 @@ export const ASSISTANT_MODELS = [
       outputPerMillion: 0.5,
       cacheReadPerMillion: 0.01
     },
-    intelligenceScore: 36.5,
+    intelligenceScore: 37,
     supportedReasoningEfforts: [
       "none",
       "low",
@@ -84,7 +90,7 @@ export const ASSISTANT_MODELS = [
       outputPerMillion: 5,
       cacheReadPerMillion: 0.05
     },
-    intelligenceScore: 51.3,
+    intelligenceScore: 51,
     supportedReasoningEfforts: [
       "none",
       "low",
@@ -95,6 +101,31 @@ export const ASSISTANT_MODELS = [
     reasoningEffort: "medium"
   },
   {
+    id: "meta/muse-ember",
+    label: "Muse Ember",
+    inputModalities: [
+      "text",
+      "image",
+      "file",
+      "audio",
+      "video"
+    ],
+    pricing: {
+      inputPerMillion: 0.1,
+      outputPerMillion: 0.5,
+      cacheReadPerMillion: 0.004
+    },
+    intelligenceScore: 36,
+    supportedReasoningEfforts: [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+    ],
+    reasoningEffort: "medium",
+    selectable: false
+  },
+  {
     id: "z-ai/glm-5.3-flash",
     label: "GLM 5.3 Flash",
     inputModalities: [
@@ -103,11 +134,11 @@ export const ASSISTANT_MODELS = [
       "video"
     ],
     pricing: {
-      inputPerMillion: 0.0399,
-      outputPerMillion: 0.0784,
-      cacheReadPerMillion: 0.03
+      inputPerMillion: 0.042,
+      outputPerMillion: 0.184,
+      cacheReadPerMillion: 0.041
     },
-    intelligenceScore: 27.8,
+    intelligenceScore: 28,
     supportedReasoningEfforts: [
       "low",
       "high"
@@ -120,15 +151,15 @@ export const ASSISTANT_MODELS = [
   },
   {
     id: "deepseek/deepseek-v4.1-flash",
-    label: "DeepSeek V4.1 Flash",
+    label: "DeepSeek V4.1 Flash (0910)",
     inputModalities: [
       "text",
       "image"
     ],
     pricing: {
-      inputPerMillion: 0.3,
-      outputPerMillion: 1.2,
-      cacheReadPerMillion: 0.006
+      inputPerMillion: 0.05,
+      outputPerMillion: 0.48,
+      cacheReadPerMillion: 0.018
     },
     supportedReasoningEfforts: [
       "none",
@@ -151,7 +182,7 @@ export const ASSISTANT_MODELS = [
       outputPerMillion: 1.2,
       cacheReadPerMillion: 0.02
     },
-    intelligenceScore: 23.8,
+    intelligenceScore: 24,
     supportedReasoningEfforts: [
       "none",
       "low",
@@ -169,11 +200,11 @@ export const ASSISTANT_MODELS = [
       "text"
     ],
     pricing: {
-      inputPerMillion: 0.111,
-      outputPerMillion: 4.44,
-      cacheReadPerMillion: 0.097
+      inputPerMillion: 0.66,
+      outputPerMillion: 1.98,
+      cacheReadPerMillion: 0.022
     },
-    intelligenceScore: 23.1,
+    intelligenceScore: 23,
     supportedReasoningEfforts: [
       "none",
       "low",
@@ -195,7 +226,7 @@ export const ASSISTANT_MODELS = [
       outputPerMillion: 12,
       cacheReadPerMillion: 0.2
     },
-    intelligenceScore: 32.3,
+    intelligenceScore: 32,
     supportedReasoningEfforts: [
       "none",
       "low",
@@ -215,9 +246,9 @@ export const ASSISTANT_MODELS = [
       "file"
     ],
     pricing: {
-      inputPerMillion: 4.4,
-      outputPerMillion: 22,
-      cacheReadPerMillion: 0.44
+      inputPerMillion: 5,
+      outputPerMillion: 30,
+      cacheReadPerMillion: 0.5
     },
     supportedReasoningEfforts: [
       "none",
@@ -259,11 +290,11 @@ export const ASSISTANT_MODELS = [
       "video"
     ],
     pricing: {
-      inputPerMillion: 0.15,
-      outputPerMillion: 1.875,
-      cacheReadPerMillion: 0.0375
+      inputPerMillion: 0.04,
+      outputPerMillion: 1.35,
+      cacheReadPerMillion: 0.018
     },
-    intelligenceScore: 20.1,
+    intelligenceScore: 20,
     supportedReasoningEfforts: [
       "none",
       "low",
@@ -303,9 +334,9 @@ export const ASSISTANT_MODELS = [
       "text"
     ],
     pricing: {
-      inputPerMillion: 0.0434,
-      outputPerMillion: 0.3,
-      cacheReadPerMillion: 0.035
+      inputPerMillion: 0.06,
+      outputPerMillion: 0.18,
+      cacheReadPerMillion: 0.015
     },
     supportedReasoningEfforts: [
       "none",
@@ -316,33 +347,17 @@ export const ASSISTANT_MODELS = [
     selectable: false
   },
   {
-    id: "xiaomi/mimo-v2.5",
-    label: "MiMo V2.5",
-    inputModalities: [
-      "text",
-      "image",
-      "audio",
-      "video"
-    ],
-    pricing: {
-      inputPerMillion: 0.4,
-      outputPerMillion: 2,
-      cacheReadPerMillion: 0.08
-    },
-    selectable: false
-  },
-  {
     id: "deepseek/deepseek-v4-pro",
     label: "DeepSeek V4 Pro (preview)",
     inputModalities: [
       "text"
     ],
     pricing: {
-      inputPerMillion: 0.9,
-      outputPerMillion: 1.5,
-      cacheReadPerMillion: 0.25
+      inputPerMillion: 0.881228,
+      outputPerMillion: 1.5082,
+      cacheReadPerMillion: 0.2
     },
-    intelligenceScore: 12.6,
+    intelligenceScore: 21,
     supportedReasoningEfforts: [
       "none",
       "high",
@@ -368,19 +383,6 @@ export const ASSISTANT_MODELS = [
       "xhigh"
     ],
     reasoningEffort: "high",
-    selectable: false
-  },
-  {
-    id: "xiaomi/mimo-v2.5-pro",
-    label: "MiMo V2.5 Pro",
-    inputModalities: [
-      "text"
-    ],
-    pricing: {
-      inputPerMillion: 0.435,
-      outputPerMillion: 0.87,
-      cacheReadPerMillion: 0.0036
-    },
     selectable: false
   },
   {
@@ -466,9 +468,9 @@ export const ASSISTANT_MODELS = [
       outputPerMillion: 1.2,
       cacheReadPerMillion: 0.06
     },
-    intelligenceScore: 18.9,
+    intelligenceScore: 19,
     selectable: false
   }
 ] satisfies AssistantModel[];
 
-export const DEFAULT_ASSISTANT_MODEL: AssistantModelId = "meta/muse-spark-1.3-contributor";
+export const DEFAULT_ASSISTANT_MODEL: AssistantModelId = "meta/muse-ember-1.1";

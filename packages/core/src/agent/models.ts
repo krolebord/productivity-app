@@ -43,6 +43,8 @@ export type AssistantModel = {
   selectable?: boolean;
   /** Retired ids that resolve to this catalog entry. */
   aliases?: readonly string[];
+  /** OpenRouter endpoint tags the model is pinned to, in order of preference. */
+  providers?: readonly string[];
 };
 
 export { ASSISTANT_MODELS, DEFAULT_ASSISTANT_MODEL };
@@ -88,6 +90,14 @@ export function savedAssistantModelChoice(value: unknown, legacy = false): Assis
 export function getAssistantModel(id: string): AssistantModel | undefined {
   const canonical = ASSISTANT_MODEL_ALIAS_TO_ID.get(id) ?? id;
   return ASSISTANT_MODELS_BY_ID.get(canonical);
+}
+
+/** OpenRouter provider routing for a model, to spread into its chat settings. Empty unless pinned. */
+export function assistantModelProviderRouting(id: AssistantModelId): {
+  provider?: { order: string[]; allow_fallbacks: false };
+} {
+  const providers = getAssistantModel(id)?.providers;
+  return providers ? { provider: { order: [...providers], allow_fallbacks: false } } : {};
 }
 
 /** Reasoning efforts offered for a model, falling back to the full scale. */

@@ -2,9 +2,11 @@
  * Scrapes model metadata from OpenRouter for the models declared in
  * `src/agent/supported-models.ts` and writes a ready-to-use `src/agent/models.gen.ts`.
  *
- * Editorial fields (name, selectable, aliases, reasoningEffort override, default) come
- * from the seed; factual fields (pricing, input modalities, supported reasoning efforts,
- * intelligence score) come from OpenRouter. On any drift, OpenRouter wins silently.
+ * Editorial fields (name, selectable, aliases, reasoningEffort override, excluded efforts,
+ * default, providers)
+ * come from the seed; factual fields (pricing, input modalities, supported reasoning efforts,
+ * intelligence score) come from OpenRouter. On any drift, OpenRouter wins silently. Pinned
+ * providers must all still serve the model; the first one's price becomes the model's.
  *
  * Run with `pnpm sync:models`.
  */
@@ -24,18 +26,22 @@ type InputModality = (typeof INPUT_MODALITIES)[number];
 const REASONING_EFFORTS = ["none", "low", "medium", "high", "xhigh"] as const;
 type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 
+type OpenRouterPricing = Record<string, unknown> & { overrides?: Record<string, unknown>[] };
+
+type OpenRouterEndpoint = { tag: string; pricing?: OpenRouterPricing };
+
 type OpenRouterModel = {
   id: string;
   name?: string;
   architecture?: { input_modalities?: string[] };
-  pricing?: Record<string, string>;
+  pricing?: OpenRouterPricing;
   reasoning?: { supported_efforts?: string[]; default_effort?: string };
   benchmarks?: { artificial_analysis?: { intelligence_index?: number } };
 };
 
 /** OpenRouter prices are per-token strings; scale to per-million and drop float noise. */
-function perMillion(value: string | undefined): number | undefined {
-  if (value == null) return undefined;
+function perMillion(value: unknown): number | undefined {
+  if (typeof value !== "string") return undefined;
   const n = Number(value);
   if (n === 0) return 0;
   if (!Number.isFinite(n)) return undefined;
@@ -64,6 +70,29 @@ async function fetchOpenRouterModels(): Promise<Map<string, OpenRouterModel>> {
   return new Map(body.data.map((m) => [m.id, m]));
 }
 
+async function fetchEndpoints(modelId: string): Promise<OpenRouterEndpoint[]> {
+  const res = await fetch(`https://openrouter.ai/api/v1/models/${modelId}/endpoints`);
+  if (!res.ok) throw new Error(`OpenRouter endpoints request for ${modelId} failed: ${res.status} ${res.statusText}`);
+  const body = (await res.json()) as { data: { endpoints: OpenRouterEndpoint[] } };
+  return body.data.endpoints;
+}
+
+/** The preferred pinned endpoint's highest rates, including time-of-day overrides. */
+async function pinnedPricing(modelId: string, tags: readonly string[]): Promise<OpenRouterPricing> {
+  const endpoints = new Map((await fetchEndpoints(modelId)).map((endpoint) => [endpoint.tag, endpoint]));
+  const missing = tags.filter((tag) => !endpoints.has(tag));
+  if (missing.length > 0) throw new Error(`${modelId} is no longer served by pinned providers: ${missing.join(", ")}`);
+  const base = (tags[0] && endpoints.get(tags[0])?.pricing) || {};
+  const pricing: OpenRouterPricing = {};
+  for (const rates of [base, ...(base.overrides ?? [])]) {
+    for (const field of ["prompt", "completion", "input_cache_read"]) {
+      const value = rates[field];
+      if (typeof value === "string" && Number(value) > Number(pricing[field] ?? -1)) pricing[field] = value;
+    }
+  }
+  return pricing;
+}
+
 type GeneratedModel = {
   id: string;
   label: string;
@@ -75,17 +104,22 @@ type GeneratedModel = {
   selectableReasoning?: boolean;
   selectable?: boolean;
   aliases?: string[];
+  providers?: string[];
 };
 
-function buildModel(seed: SupportedModel, remote: OpenRouterModel): GeneratedModel {
-  const input = perMillion(remote.pricing?.prompt) ?? 0;
-  const output = perMillion(remote.pricing?.completion) ?? 0;
-  const cacheRead = perMillion(remote.pricing?.input_cache_read);
+async function buildModel(seed: SupportedModel, remote: OpenRouterModel): Promise<GeneratedModel> {
+  const prices = seed.providers ? await pinnedPricing(seed.id, seed.providers) : remote.pricing;
+  const input = perMillion(prices?.prompt) ?? 0;
+  const output = perMillion(prices?.completion) ?? 0;
+  const cacheRead = perMillion(prices?.input_cache_read);
 
-  const supportedReasoningEfforts = pickEfforts(remote.reasoning?.supported_efforts);
+  const excluded = new Set(seed.excludedReasoningEfforts);
+  const supportedReasoningEfforts = pickEfforts(remote.reasoning?.supported_efforts).filter((e) => !excluded.has(e));
+  const remoteDefault = pickEfforts(remote.reasoning?.default_effort ? [remote.reasoning.default_effort] : [])[0];
   const defaultEffort =
-    pickEfforts(remote.reasoning?.default_effort ? [remote.reasoning.default_effort] : [])[0] ??
-    supportedReasoningEfforts.at(-1);
+    remoteDefault && supportedReasoningEfforts.includes(remoteDefault)
+      ? remoteDefault
+      : supportedReasoningEfforts.at(-1);
   const intelligenceScore = remote.benchmarks?.artificial_analysis?.intelligence_index;
 
   const model: GeneratedModel = {
@@ -107,6 +141,7 @@ function buildModel(seed: SupportedModel, remote: OpenRouterModel): GeneratedMod
   if (seed.selectableReasoning !== undefined) model.selectableReasoning = seed.selectableReasoning;
   if (seed.selectable === false) model.selectable = false;
   if (seed.aliases && seed.aliases.length > 0) model.aliases = [...seed.aliases];
+  if (seed.providers && seed.providers.length > 0) model.providers = [...seed.providers];
 
   return model;
 }
@@ -164,7 +199,7 @@ async function main() {
   const defaultId = defaultModelId(seeds);
 
   // biome-ignore lint/style/noNonNullAssertion: presence checked above.
-  const models = seeds.map((seed) => buildModel(seed, remote.get(seed.id)!));
+  const models = await Promise.all(seeds.map((seed) => buildModel(seed, remote.get(seed.id)!)));
 
   await writeFile(OUTPUT_PATH, serialize(models, defaultId), "utf8");
   console.log(`Wrote ${models.length} models to ${OUTPUT_PATH}`);

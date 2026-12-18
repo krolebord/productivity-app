@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ASSISTANT_MODELS,
+  assistantModelProviderRouting,
   DEFAULT_ASSISTANT_MODEL,
   displayedReasoningEffort,
   getAssistantModel,
@@ -14,10 +15,23 @@ import {
 } from "./models";
 
 describe("default model", () => {
-  it("is Muse Spark at medium effort, with Muse Ember still selectable", () => {
-    expect(DEFAULT_ASSISTANT_MODEL).toBe("meta/muse-spark-1.3-contributor");
+  it("is Muse Ember 1.1 at medium effort", () => {
+    expect(DEFAULT_ASSISTANT_MODEL).toBe("meta/muse-ember-1.1");
     expect(displayedReasoningEffort(DEFAULT_ASSISTANT_MODEL, null, null)).toBe("medium");
-    expect(SELECTABLE_ASSISTANT_MODELS.map((model) => model.id)).toContain("meta/muse-ember");
+  });
+
+  it("takes over conversations from the retired Muse Spark 1.3 contributor model", () => {
+    expect(resolveAssistantModelId("meta/muse-spark-1.3-contributor")).toBe("meta/muse-ember-1.1");
+  });
+
+  it("offers DeepSeek V4.1 Flash pinned to its providers", () => {
+    const deepseek = SELECTABLE_ASSISTANT_MODELS.find((model) => model.id === "deepseek/deepseek-v4.1-flash-1214");
+    expect(deepseek?.providers).toEqual(["fireworks", "crusoe/fp8", "cohere/fp8"]);
+    expect(deepseek?.supportedReasoningEfforts).not.toContain("none");
+    expect(assistantModelProviderRouting("deepseek/deepseek-v4.1-flash-1214")).toEqual({
+      provider: { order: ["fireworks", "crusoe/fp8", "cohere/fp8"], allow_fallbacks: false },
+    });
+    expect(assistantModelProviderRouting("anthropic/claude-haiku-5.5")).toEqual({});
   });
 });
 
@@ -48,7 +62,7 @@ describe("resolveSelectableAssistantModelId", () => {
 describe("savedAssistantModelChoice", () => {
   it("keeps explicit selectable choices and drops hidden or unknown ids", () => {
     expect(savedAssistantModelChoice("openai/gpt-6.1-terra")).toBe("openai/gpt-6.1-terra");
-    expect(savedAssistantModelChoice("meta/muse-spark-1.3-contributor")).toBe("meta/muse-spark-1.3-contributor");
+    expect(savedAssistantModelChoice("meta/muse-ember-1.1")).toBe("meta/muse-ember-1.1");
     expect(savedAssistantModelChoice("deepseek/deepseek-v4.1-flash")).toBeNull();
     expect(savedAssistantModelChoice("nope")).toBeNull();
     expect(savedAssistantModelChoice(null)).toBeNull();

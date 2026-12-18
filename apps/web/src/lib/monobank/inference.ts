@@ -1,4 +1,5 @@
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
+import { type AssistantModelId, assistantModelProviderRouting } from "@productivity/core/agent/models";
 import type { MappedMonobankTransaction } from "@productivity/core/monobank/mapping";
 import { MONOBANK_PROVIDER_TYPE } from "@productivity/core/monobank/types";
 import type { ImportanceTier } from "@productivity/core/transactions";
@@ -12,7 +13,7 @@ type ClientMonobankDb = Pick<SyncedDbSqlExecutor<UserDb>, "executeKysely">;
 type ServerMonobankDb = Pick<ServerSyncDb<UserSyncDbSchema>, "executeKysely">;
 type MonobankClassificationEnv = Pick<Env, "OPENROUTER_API_KEY">;
 
-const MONOBANK_CATEGORY_MODEL = "deepseek/deepseek-v4.1-flash";
+const MONOBANK_CATEGORY_MODEL: AssistantModelId = "deepseek/deepseek-v4.1-flash-1214";
 const OTHER_CATEGORY = "Other";
 
 export type MonobankClassification = {
@@ -155,7 +156,7 @@ async function inferCategoryWithLlm(
   try {
     const openrouter = createOpenRouter({ apiKey: env.OPENROUTER_API_KEY });
     const { output } = await generateText({
-      model: openrouter.chat(MONOBANK_CATEGORY_MODEL),
+      model: openrouter.chat(MONOBANK_CATEGORY_MODEL, assistantModelProviderRouting(MONOBANK_CATEGORY_MODEL)),
       output: Output.object({
         schema: z.object({
           category: z.enum(categoryOptions),
