@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Linking, type ViewStyle } from "react-native";
+import type { ViewStyle } from "react-native";
 import {
   EnrichedMarkdownText,
   type MarkdownStyle,
@@ -8,6 +8,7 @@ import {
 } from "react-native-enriched-markdown";
 import remend from "remend";
 import { useCSSVariable } from "uniwind";
+import { useOpenLink } from "../lib/use-open-link";
 
 const COLOR_VARS = [
   "--color-foreground",
@@ -112,7 +113,7 @@ export type MarkdownTaskToggle = { index: number; checked: boolean; text: string
 
 /**
  * Native GitHub-flavored markdown in the app's typography and light/dark tokens.
- * Links open in the system browser. Task list checkboxes are tappable only when
+ * In-app links open their row, others the system browser. Task list checkboxes are tappable only when
  * `onToggleTask` is set; it receives the renderer's task index (counted per text
  * segment), the item's text and its new state, which core's setMarkdownTaskChecked
  * maps back to the source line.
@@ -129,6 +130,7 @@ export function Markdown({
   streaming?: boolean;
   style?: ViewStyle;
 }) {
+  const openLink = useOpenLink();
   const colors = useCSSVariable(COLOR_VARS) as (string | undefined)[];
   const colorKey = colors.join("|");
   // biome-ignore lint/correctness/useExhaustiveDependencies: colorKey stands in for the colors array, which is new on every render.
@@ -145,9 +147,7 @@ export function Markdown({
       markdownStyle={resolvedStyle}
       md4cFlags={MD4C_FLAGS}
       containerStyle={style}
-      onLinkPress={({ url }) => {
-        Linking.openURL(url).catch(() => {});
-      }}
+      onLinkPress={({ url }) => void openLink(url)}
       enableTaskListItemToggle={onToggleTask != null}
       onTaskListItemPress={({ index, checked, text }: TaskListItemPressEvent) =>
         onToggleTask?.({ index, checked, text })

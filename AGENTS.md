@@ -62,6 +62,8 @@ in `apps/mobile/src/lib/user-db.tsx` and uses core's `data/*` hooks like the web
   highlighting, LaTeX and video assets are opted out under `enriched-markdown` in both
   package.jsons (the root one stops the download, which pnpm skips anyway as an ignored build
   script; the app one is read at `pod install`), so `katex` isn't needed.
+- Markdown links to `/open/<table>/<id>` (core's `in-app-links.ts`) open that row's editor on both apps; the
+  assistant and MCP server are told to write them. On web, `routes/_app/open.$table.$id.tsx` serves them from outside.
 - Charts use victory-native (Skia + Reanimated + Gesture Handler) where the web uses recharts;
   the finance overview charts live in `apps/mobile/src/components/overview-charts.tsx`.
   victory-native 43+ imports Skia from the renamed `react-native-skia` package (2.15+), not the

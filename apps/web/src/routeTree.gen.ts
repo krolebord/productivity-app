@@ -29,6 +29,7 @@ import { Route as AppFinancesIndexRouteImport } from './routes/_app/finances.ind
 import { Route as AppFinancesAccountsRouteImport } from './routes/_app/finances.accounts'
 import { Route as AppFinancesRatesRouteImport } from './routes/_app/finances.rates'
 import { Route as AppFinancesTransactionsRouteImport } from './routes/_app/finances.transactions'
+import { Route as AppOpenTableIdRouteImport } from './routes/_app/open.$table.$id'
 
 const AppRouteRoute = AppRouteRouteImport.update({
   id: '/_app',
@@ -128,6 +129,11 @@ const AppFinancesTransactionsRoute = AppFinancesTransactionsRouteImport.update({
   path: '/transactions',
   getParentRoute: () => AppFinancesRoute,
 } as any)
+const AppOpenTableIdRoute = AppOpenTableIdRouteImport.update({
+  id: '/open/$table/$id',
+  path: '/open/$table/$id',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -148,6 +154,7 @@ export interface FileRoutesByFullPath {
   '/finances/rates': typeof AppFinancesRatesRoute
   '/finances/transactions': typeof AppFinancesTransactionsRoute
   '/finances/': typeof AppFinancesIndexRoute
+  '/open/$table/$id': typeof AppOpenTableIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
@@ -167,6 +174,7 @@ export interface FileRoutesByTo {
   '/finances/rates': typeof AppFinancesRatesRoute
   '/finances/transactions': typeof AppFinancesTransactionsRoute
   '/finances': typeof AppFinancesIndexRoute
+  '/open/$table/$id': typeof AppOpenTableIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -190,6 +198,7 @@ export interface FileRoutesById {
   '/_app/finances/rates': typeof AppFinancesRatesRoute
   '/_app/finances/transactions': typeof AppFinancesTransactionsRoute
   '/_app/finances/': typeof AppFinancesIndexRoute
+  '/_app/open/$table/$id': typeof AppOpenTableIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -212,6 +221,7 @@ export interface FileRouteTypes {
     | '/finances/rates'
     | '/finances/transactions'
     | '/finances/'
+    | '/open/$table/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -231,6 +241,7 @@ export interface FileRouteTypes {
     | '/finances/rates'
     | '/finances/transactions'
     | '/finances'
+    | '/open/$table/$id'
   id:
     | '__root__'
     | '/_app'
@@ -253,6 +264,7 @@ export interface FileRouteTypes {
     | '/_app/finances/rates'
     | '/_app/finances/transactions'
     | '/_app/finances/'
+    | '/_app/open/$table/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -402,6 +414,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFinancesTransactionsRouteImport
       parentRoute: typeof AppFinancesRoute
     }
+    '/_app/open/$table/$id': {
+      id: '/_app/open/$table/$id'
+      path: '/open/$table/$id'
+      fullPath: '/open/$table/$id'
+      preLoaderRoute: typeof AppOpenTableIdRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
   }
 }
 
@@ -436,6 +455,7 @@ interface AppRouteRouteChildren {
   AppSkillsRoute: typeof AppSkillsRoute
   AppTodayRoute: typeof AppTodayRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppOpenTableIdRoute: typeof AppOpenTableIdRoute
 }
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
@@ -451,6 +471,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppSkillsRoute: AppSkillsRoute,
   AppTodayRoute: AppTodayRoute,
   AppIndexRoute: AppIndexRoute,
+  AppOpenTableIdRoute: AppOpenTableIdRoute,
 }
 
 const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(

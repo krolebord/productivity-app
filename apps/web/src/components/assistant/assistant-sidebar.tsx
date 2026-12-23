@@ -107,6 +107,7 @@ import { AssistantHeaderActions } from "@/components/assistant/assistant-header-
 import { ChatsBackButton, ConversationList } from "@/components/assistant/conversation-list";
 import { ProposalChatContext } from "@/components/assistant/proposal-chat-context";
 import { ProposalComposerBar } from "@/components/assistant/proposal-composer-bar";
+import { ReplyLink } from "@/components/assistant/reply-link";
 import { useAssistantStore } from "@/lib/assistant-store";
 import { useAuth } from "@/lib/auth-client";
 import { pendingProposalSnapshot, useProposalEditsStore } from "@/lib/proposal-edits-store";
@@ -584,6 +585,8 @@ type AssistantChunk =
 const REPLY_MARKDOWN_CLASS =
   "space-y-2.5 [&_li]:py-0.5 [&_p:has(+:is(ul,ol))]:mb-1 [&_:is(h1,h2,h3,h4,h5,h6)]:mt-4 [&_:is(h1,h2,h3,h4,h5,h6)]:mb-1.5";
 
+const REPLY_COMPONENTS = { a: ReplyLink };
+
 function chunkAssistantRows(messages: ConversationMessageItem[]): AssistantChunk[] {
   const chunks: AssistantChunk[] = [];
   for (const message of messages) {
@@ -688,7 +691,7 @@ function AssistantTurn({
       <MessageContent className="gap-3">
         {chunks.map((chunk) =>
           chunk.kind === "text" ? (
-            <Streamdown key={chunk.message.id} className={REPLY_MARKDOWN_CLASS}>
+            <Streamdown key={chunk.message.id} className={REPLY_MARKDOWN_CLASS} components={REPLY_COMPONENTS}>
               {chunk.message.text}
             </Streamdown>
           ) : (

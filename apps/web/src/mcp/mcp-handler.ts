@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { DbToolsAccess } from "@sqlite-sync/ai";
 import { createDbMcpInstructions, registerDbTools } from "@sqlite-sync/ai/mcp";
+import { inAppLinkUrl } from "@/lib/in-app-link-url";
 import { getMcpTokenAuth, type McpTokenAuth } from "@/lib/mcp-token";
 import { getUserDbStub } from "@/lib/user-db-stub";
 import { registerTaskTools } from "./task-tools";
@@ -12,6 +13,7 @@ const MCP_OVERVIEW = [
   "This server holds the signed-in user's personal productivity data: notes, tasks, habits, financial accounts, and transactions.",
   "Use it when the user asks about their own notes, plans, schedule, spending, or balances.",
   "For what is planned on a day or week, use getAgenda: it matches the app's Today view and resolves dates in the user's timezone.",
+  `To give the user a link that opens a row in the app, use ${inAppLinkUrl({ table: "item", id: "ID" })} for a note or task; account, transaction_entry and habit rows work the same way in place of item. Only use ids returned by a tool.`,
 ].join("\n");
 const MCP_WRITE_NOTE = [
   "Create and change tasks with createTask and updateTask; use mutateDb only for changes they do not cover.",
