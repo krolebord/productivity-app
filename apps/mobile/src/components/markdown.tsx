@@ -33,6 +33,8 @@ function markdownStyle([foreground, mutedForeground, muted, border, primary, pri
 )[]): MarkdownStyle {
   const heading = (fontSize: number) => ({
     fontSize,
+    // System font. The library's default, "sans-serif", drops the 600 weight on Android (1.2.0).
+    fontFamily: "",
     fontWeight: "600",
     color: foreground,
     lineHeight: Math.round(fontSize * 1.3),
