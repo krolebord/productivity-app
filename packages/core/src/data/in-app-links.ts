@@ -1,7 +1,11 @@
+import { type Kysely, type SqlBool, sql } from "kysely";
+import { useMemo } from "react";
 import type { InAppLink } from "../in-app-links";
-import type { UserDbDatabase } from "../user-db/db-context";
+import { type UserDbDatabase, useDbQuery } from "../user-db/db-context";
+import type { UserDb } from "../user-db/migrations";
 
-export type InAppLinkTarget = { kind: "note" | "task" | "account" | "transaction" | "habit"; id: string };
+export type InAppLinkKind = "note" | "task" | "account" | "transaction" | "habit";
+export type InAppLinkTarget = { kind: InAppLinkKind; id: string };
 
 const POLL_INTERVAL_MS = 200;
 
@@ -15,6 +19,30 @@ export function findInAppLinkTarget(db: UserDbDatabase, { table, id }: InAppLink
   const [row] = db.executeKysely((q) => q.selectFrom(table).select("id").where("id", "=", id)).rows;
   if (!row) return null;
   return { kind: table === "transaction_entry" ? "transaction" : table, id };
+}
+
+const NO_ROWS = sql<SqlBool>`0`;
+
+/** Of the given items, those that open as tasks (dated notes included). */
+export const taskItemIdsQuery = (q: Kysely<UserDb>, itemIds: readonly string[]) =>
+  q
+    .selectFrom("item")
+    .select("id")
+    .where((eb) => eb.or([eb("type", "=", "task"), eb("dueAt", "is not", null)]))
+    .$if(itemIds.length > 0, (qb) => qb.where("id", "in", itemIds))
+    .$if(itemIds.length === 0, (qb) => qb.where(NO_ROWS));
+
+/** What each link opens, for its icon. An item that isn't in the local database counts as a note. */
+export function useInAppLinkKind(links: readonly InAppLink[]): (link: InAppLink) => InAppLinkKind {
+  const itemIds = links.filter((link) => link.table === "item").map((link) => link.id);
+  const { data } = useDbQuery((q) => taskItemIdsQuery(q, itemIds));
+  return useMemo(() => {
+    const taskIds = new Set(data.map((row) => row.id));
+    return ({ table, id }) => {
+      if (table === "item") return taskIds.has(id) ? "task" : "note";
+      return table === "transaction_entry" ? "transaction" : table;
+    };
+  }, [data]);
 }
 
 /**

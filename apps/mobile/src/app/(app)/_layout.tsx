@@ -60,6 +60,7 @@ export default function AppLayout() {
         <Stack.Screen name="agents" />
         <Stack.Screen name="memories" />
         <Stack.Screen name="skills" />
+        <Stack.Screen name="open/[table]/[id]" options={{ animation: "none" }} />
         <Stack.Screen name="task/[id]" options={modal} />
         <Stack.Screen name="note/[id]" options={modal} />
         <Stack.Screen name="habit/[id]" options={modal} />

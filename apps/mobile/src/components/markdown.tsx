@@ -8,6 +8,7 @@ import {
 } from "react-native-enriched-markdown";
 import remend from "remend";
 import { useCSSVariable } from "uniwind";
+import { linkPillVariants, useTaskLinkPills } from "../lib/link-pills";
 import { useOpenLink } from "../lib/use-open-link";
 
 const COLOR_VARS = [
@@ -17,6 +18,7 @@ const COLOR_VARS = [
   "--color-border",
   "--color-primary",
   "--color-primary-foreground",
+  "--color-link-badge",
   "--color-accent-foreground",
 ];
 
@@ -27,10 +29,16 @@ const MD4C_FLAGS: Md4cFlags = { latexMath: false, admonitions: false };
 const FONT_SIZE = 16;
 const LINE_HEIGHT = 24;
 
-function markdownStyle([foreground, mutedForeground, muted, border, primary, primaryForeground, accentForeground]: (
-  | string
-  | undefined
-)[]): MarkdownStyle {
+function markdownStyle([
+  foreground,
+  mutedForeground,
+  muted,
+  border,
+  primary,
+  primaryForeground,
+  linkBadge,
+  accentForeground,
+]: (string | undefined)[]): MarkdownStyle {
   const heading = (fontSize: number) => ({
     fontSize,
     // System font. The library's default, "sans-serif", drops the 600 weight on Android (1.2.0).
@@ -79,6 +87,7 @@ function markdownStyle([foreground, mutedForeground, muted, border, primary, pri
       marginBottom: 8,
     },
     link: { color: primary, underline: true },
+    linkVariants: linkPillVariants(accentForeground, linkBadge),
     strong: { color: foreground },
     em: { color: foreground },
     code: { fontSize: FONT_SIZE * 0.875, color: accentForeground, backgroundColor: muted, borderColor: border },
@@ -137,6 +146,7 @@ export function Markdown({
   const colorKey = colors.join("|");
   // biome-ignore lint/correctness/useExhaustiveDependencies: colorKey stands in for the colors array, which is new on every render.
   const resolvedStyle = useMemo(() => markdownStyle(colors), [colorKey]);
+  const taskLinkPills = useTaskLinkPills(colors[COLOR_VARS.indexOf("--color-accent-foreground")]);
   const source = useMemo(
     () => (streaming ? remend(markdown, { linkMode: "text-only", images: false, katex: false }) : markdown),
     [markdown, streaming],
@@ -149,6 +159,7 @@ export function Markdown({
       markdownStyle={resolvedStyle}
       md4cFlags={MD4C_FLAGS}
       containerStyle={style}
+      {...taskLinkPills}
       onLinkPress={({ url }) => void openLink(url)}
       enableTaskListItemToggle={onToggleTask != null}
       onTaskListItemPress={({ index, checked, text }: TaskListItemPressEvent) =>

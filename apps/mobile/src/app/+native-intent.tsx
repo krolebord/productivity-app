@@ -10,6 +10,7 @@ import { markLaunchedForToday } from "../lib/launch-link";
  * - Widget links (core's WIDGET_PATHS) that aren't routes: a widget's links are fixed when it's
  *   drawn, so it can't mint an id per tap; `note/new` and `task/new` become a fresh draft here.
  *   `today` is the Today tab, asked for explicitly (see `wasLaunchedForToday`).
+ * - The website's `https://…/open/<table>/<id>` links (`intentFilters` in app.json) open the same route here.
  */
 export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }) {
   try {
@@ -19,6 +20,7 @@ export function redirectSystemPath({ path, initial }: { path: string; initial: b
       if (initial) markLaunchedForToday();
       return "/";
     }
+    if (route.startsWith("open/")) return `/${route}`;
     if (route === "note/new") return `/note/${generateId()}?draft=1`;
     if (route === "task/new") return `/task/${generateId()}?draft=1`;
     return path;

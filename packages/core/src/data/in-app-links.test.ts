@@ -2,7 +2,7 @@ import { createWasmMemoryDriver, SQLiteDbWrapper } from "@sqlite-sync/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { UserDbDatabase } from "../user-db/db-context";
 import type { UserDb } from "../user-db/migrations";
-import { findInAppLinkTarget, waitForInAppLinkTarget } from "./in-app-links";
+import { findInAppLinkTarget, taskItemIdsQuery, waitForInAppLinkTarget } from "./in-app-links";
 
 describe("in-app link targets", () => {
   let db: SQLiteDbWrapper<UserDb>;
@@ -20,6 +20,13 @@ describe("in-app link targets", () => {
     expect(["a", "b", "c"].map(kindOf)).toEqual(["note", "task", "task"]);
     db.execute("update item set type = 'task' where id = 'a'");
     expect(kindOf("a")).toBe("task");
+  });
+
+  it("picks out the items that open as tasks", () => {
+    db.execute("insert into item values ('a', 'note', null), ('b', 'task', null), ('c', 'note', 1), ('d', 'task', 1)");
+    const taskIds = (ids: string[]) => userDb.executeKysely((q) => taskItemIdsQuery(q, ids)).rows.map((row) => row.id);
+    expect(taskIds(["a", "b", "c", "gone"]).sort()).toEqual(["b", "c"]);
+    expect(taskIds([])).toEqual([]);
   });
 
   it("finds rows of other tables and reports missing ones", () => {

@@ -64,6 +64,14 @@ in `apps/mobile/src/lib/user-db.tsx` and uses core's `data/*` hooks like the web
   script; the app one is read by Android's Gradle and at `pod install`), so `katex` isn't needed.
 - Markdown links to `/open/<table>/<id>` (core's `in-app-links.ts`) open that row's editor on both apps; the
   assistant and MCP server are told to write them. On web, `routes/_app/open.$table.$id.tsx` serves them from outside.
+  They show as badges with an icon per kind: `ReplyLink` on web, enriched-markdown's link pills on mobile
+  (`lib/link-pills.ts`; the PNGs in `assets/link-icons` are lucide icons in black, tinted at runtime).
+  The mobile note editor's input supports neither pills nor link taps, so links there only get the badge's tint.
+- On Android, `https://productivity.krolebord.com/open/…` links open the app: `intentFilters` in `app.json`
+  claims them, `apps/web/public/.well-known/assetlinks.json` vouches for the release signing certificate, and
+  `app/(app)/open/[table]/[id].tsx` leads to the editor. The dev variant isn't in that file, so Android never
+  sends it these links by itself. iOS isn't set up: it needs `ios.associatedDomains` and an
+  `apple-app-site-association` file with the Apple Team ID.
 - Charts use victory-native (Skia + Reanimated + Gesture Handler) where the web uses recharts;
   the finance overview charts live in `apps/mobile/src/components/overview-charts.tsx`.
   victory-native 43+ imports Skia from the renamed `react-native-skia` package (2.15+), not the

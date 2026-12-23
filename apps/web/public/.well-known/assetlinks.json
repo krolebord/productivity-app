@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.krolebord.productivity.prod",
+      "sha256_cert_fingerprints": [
+        "A3:07:FF:91:ED:1E:B4:9D:F0:09:36:63:73:18:71:17:E7:80:1C:2D:2D:6A:27:41:D9:54:92:3F:3B:0C:F2:21"
+      ]
+    }
+  }
+]

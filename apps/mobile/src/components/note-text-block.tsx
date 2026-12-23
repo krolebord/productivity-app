@@ -7,6 +7,7 @@ import {
   type MarkdownTextInputStyle,
 } from "react-native-enriched-markdown";
 import { useCSSVariable } from "uniwind";
+import { IN_APP_LINK_PATTERN } from "../lib/link-pills";
 import { Markdown } from "./markdown";
 import { Input } from "./ui/input";
 
@@ -63,10 +64,12 @@ function RichText({
   // differ from what it held at that moment.
   const baseline = useRef<string | null>(null);
   const focused = useRef(false);
-  const [foreground, mutedForeground, primary] = useCSSVariable([
+  const [foreground, mutedForeground, primary, accentForeground, linkBadge] = useCSSVariable([
     "--color-foreground",
     "--color-muted-foreground",
     "--color-primary",
+    "--color-accent-foreground",
+    "--color-link-badge",
   ]) as (string | undefined)[];
   const markdownStyle = useMemo<MarkdownTextInputStyle>(
     () => ({
@@ -77,9 +80,13 @@ function RichText({
       h5: { fontSize: FONT_SIZE, fontWeight: "600", color: foreground },
       h6: { fontSize: FONT_SIZE, fontWeight: "600", color: foreground },
       link: { color: primary, underline: true },
+      // The input has no pills, so in-app links get the badge colors without its icon.
+      linkVariants: {
+        [IN_APP_LINK_PATTERN]: { color: accentForeground, backgroundColor: linkBadge, underline: false },
+      },
       list: { itemSpacing: 2 },
     }),
-    [foreground, primary],
+    [foreground, primary, accentForeground, linkBadge],
   );
 
   useImperativeHandle(ref, () => ({ focus: () => input.current?.focus() }));
