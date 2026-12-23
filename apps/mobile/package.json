@@ -45,7 +45,7 @@
     "kysely": "catalog:",
     "react": "catalog:",
     "react-native": "0.88.2",
-    "react-native-android-widget": "0.26.0",
+    "react-native-android-widget": "0.26.1",
     "react-native-enriched-markdown": "1.2.0",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-get-random-values": "^2.1.0",

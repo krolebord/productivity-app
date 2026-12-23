@@ -186,7 +186,7 @@ Android: links are `clickAction: "OPEN_URI"` per view, handled natively (no JS r
 - **Android `min*` beats `target*`.** Minimums are dp and decide the smallest cell count. Measured on a
   4-column Pixel launcher: 2×2 = 165×206 dp, 3×3 = 256×317, 4×2 = 346×206, 4×3 = 346×317, 4×4 = 346×428.
   Today's `minWidth: 280dp` forces 4 columns and `minHeight: 180dp` allows 3 rows (220dp stayed at 4 on the current Pixel launcher).
-- **Cold-start race on Android:** `patches/react-native-android-widget@0.26.0.patch` (root
+- **Cold-start race on Android:** `patches/react-native-android-widget@0.26.1.patch` (root
   `patchedDependencies`) waits for the React instance before starting a widget task; without it,
   updates arriving while React boots are dropped.
 - **SDK 58 file writes and moves are async.** Await both the temporary file write and the replacement

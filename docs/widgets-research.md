@@ -98,7 +98,7 @@ timestamp, same clock. Memory with `footprint -p` on the extension process.
    while React boots fails with `Cannot start headless task, CatalystInstance not available`, the
    task never finishes and that widget never redraws. Happens after reboots, package updates, or
    whenever several kinds are published at once from a cold process. Fixed with
-   `patches/react-native-android-widget@0.26.0.patch`: start immediately only if
+   `patches/react-native-android-widget@0.26.1.patch`: start immediately only if
    `hasActiveReactInstance()`, otherwise wait for `onReactContextInitialized` (guarded, and
    re-checked after adding the listener). Worth upstreaming.
 2. **expo-background-task on Android runs JS with timers paused** (A3). RN 0.88's
@@ -267,7 +267,7 @@ the production channel).
 - `apps/mobile/src/widgets/debug.ts` + `widget-debug` in `src/app/+native-intent.tsx` — deep-link
   driven test hooks (states, large payloads, timelines, reloads, background job)
 - `apps/mobile/modules/widget-keepalive` — Android timers fix for expo-background-task
-- `patches/react-native-android-widget@0.26.0.patch` — cold-start race fix
+- `patches/react-native-android-widget@0.26.1.patch` — cold-start race fix
 - `apps/mobile/app.json` / `package.json` — widget plugins and sizes, autolinking exclusion,
   `expo-background-task` plugin; `plugins/spike-cleartext.js` is spike-only (release build → local
   HTTP API) and must not ship

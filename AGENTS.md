@@ -163,7 +163,7 @@ Notes, Today and Finances widgets on Android (`react-native-android-widget`) and
 - **Over the air vs. native:** layouts, builders and snapshot changes ship over the air. Anything in
   `app.json` (a widget, a name, sizes, iOS families, `updatePeriodMillis`) changes the fingerprint on
   both platforms and needs a new build. Widget names in `widgets/kinds.ts` are native names too.
-- `patches/react-native-android-widget@0.26.0.patch` fixes dropped updates during a cold start.
+- `patches/react-native-android-widget@0.26.1.patch` fixes dropped updates during a cold start.
 - iOS widget props live in UserDefaults, which can't hold `null`: the iOS publisher strips nulls, and
   `initialProps` placeholders must not contain any.
 - Deep links `today`, `note/new`, `task/new` aren't routes: `+native-intent.tsx` rewrites them.
