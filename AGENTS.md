@@ -95,6 +95,12 @@ in `apps/mobile/src/lib/user-db.tsx` and uses core's `data/*` hooks like the web
   so an update only reaches builds with the same native code; a new native dependency, config plugin or
   app config change needs a new build. The script drops `APP_VARIANT` and `EXPO_PUBLIC_API_URL`, which
   the dev preset sets, so an update can't point release builds at the dev server or miss their fingerprint.
+- Pushing to `main` releases mobile too: after the checks and the web deploy, `.github/workflows/deploy.yml`
+  runs `apps/mobile/scripts/release.mjs` (`--dry-run` shows what it would do). It publishes an update when a
+  build with the current fingerprint exists and mobile code changed since the last release; otherwise it starts
+  an EAS `preview` Android build, linked in the run summary. iOS only gets updates, with a warning when it needs
+  a manual build. After rolling back an update, revert the commit too, or the next push to `main` publishes it
+  again. Needs the `EXPO_TOKEN` repository secret.
 - The sync WebSocket authenticates with the same `Authorization: Bearer` session token.
 - Mobile signs in with the emailed 6-digit code (`auth.mobile.*` procedures) and gets the
   session back as a token it sends as `Authorization: Bearer`; `getAuthFromHeaders`

@@ -11,8 +11,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  checks:
+    uses: ./.github/workflows/pr-checks.yml
+
   deploy:
     name: Deploy
+    needs: checks
     runs-on: ubuntu-latest
 
     steps:
@@ -43,3 +47,34 @@ jobs:
         run: pnpm --filter @productivity/web exec wrangler deploy --var MODE:production --var VITE_APP_URL:https://productivity.krolebord.com
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+  # After the web deploy, so the app never expects an API that isn't live yet.
+  mobile:
+    name: Release mobile app
+    needs: deploy
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: npm install --global eas-cli@28.5.0
+
+      - name: Publish an update or start a native build
+        working-directory: apps/mobile
+        run: node scripts/release.mjs
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
