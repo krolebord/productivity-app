@@ -1,4 +1,4 @@
-import { formatForDisplay } from "@tanstack/hotkeys";
+import { formatForDisplay, type HotkeyChord } from "@tanstack/hotkeys";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { ChevronDown, type LucideIcon } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
@@ -222,7 +222,7 @@ export function SidebarPanel({
   /** Panel open, or — in link mode — the page being viewed. */
   isOpen: boolean;
   collapsed: boolean;
-  hotkey?: string;
+  hotkey?: HotkeyChord;
   unreadCount?: number;
   onToggle?: () => void;
   /** When set, the panel is a page instead (mobile). */
