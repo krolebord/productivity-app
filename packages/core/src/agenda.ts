@@ -383,16 +383,23 @@ function isEveryNDaysDueOnDay(
 ): boolean {
   if (doneOnDay) return true;
 
-  const n = Math.max(1, habit.scheduleInterval);
-  const lastDone = lastDoneDateBefore(habit, entries, dateKey);
-  const dueKey =
-    lastDone != null ? toDateKey(addLocalDays(parseDateKey(lastDone), n)) : dateKeyOfMs(habit.createdAt, timeZone);
-
+  const dueKey = everyNDaysDueKey(habit, dateKey, entries, timeZone);
   if (dateKey < dueKey) return false;
 
   const dayBefore = toDateKey(addLocalDays(parseDateKey(dateKey), -1));
   if (dayBefore >= dueKey && anyDoneInRange(habit, entries, dueKey, dayBefore)) return false;
   return true;
+}
+
+export function everyNDaysDueKey(
+  habit: AgendaHabit,
+  dateKey: string,
+  entries: HabitEntryValuesByDate | undefined,
+  timeZone?: string,
+) {
+  const n = Math.max(1, habit.scheduleInterval);
+  const lastDone = lastDoneDateBefore(habit, entries, dateKey);
+  return lastDone != null ? toDateKey(addLocalDays(parseDateKey(lastDone), n)) : dateKeyOfMs(habit.createdAt, timeZone);
 }
 
 export function habitBucket(timeOfDay: HabitTimeOfDay): Exclude<AgendaBucket, "overdue"> {

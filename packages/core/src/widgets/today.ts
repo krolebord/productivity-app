@@ -56,19 +56,23 @@ export function readTodayWidgetInputs(db: WidgetDbReader, { now, timeZone }: Wid
     }),
   ) as AgendaTask[];
   const inbox = readRows(db, inboxTasksQuery) as AgendaTask[];
+  return { tasks, inbox, ...readHabitInputs(db, keys[0], keys[keys.length - 1]) };
+}
+
+export function readHabitInputs(db: WidgetDbReader, firstDay: string, lastDay: string) {
   const habits = readRows(db, agendaHabitsQuery)
     .map((h) =>
       toAgendaHabit(h, parseScheduleWeekdays(h.scheduleWeekdays), parseScheduleMonthDays(h.scheduleMonthDays)),
     )
     .sort(compareHabits);
   const entriesByHabit = new Map<string, Map<string, number>>();
-  const entriesRange = { startDateKey: habitEntriesStartKey(keys[0], habits), endDateKey: keys[keys.length - 1] };
+  const entriesRange = { startDateKey: habitEntriesStartKey(firstDay, habits), endDateKey: lastDay };
   for (const entry of readRows(db, habitEntriesQuery(entriesRange))) {
     const entries = entriesByHabit.get(entry.habitId) ?? new Map<string, number>();
     entries.set(entry.date, (entries.get(entry.date) ?? 0) + entry.value);
     entriesByHabit.set(entry.habitId, entries);
   }
-  return { tasks, inbox, habits, entriesByHabit };
+  return { habits, entriesByHabit };
 }
 
 /** "Nov 5", as the Today tab labels overdue rows. */

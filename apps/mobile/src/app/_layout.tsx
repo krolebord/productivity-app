@@ -10,6 +10,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { AppUpdateProvider } from "../components/app-update-provider";
 import { SessionProvider, useSession } from "../lib/session";
+import { clearReminders } from "../reminders/schedule";
 import { publishSignedOutWidgets } from "../widgets/refresh";
 
 // Expo Router renders this in place of the app when a screen throws while rendering.
@@ -23,7 +24,10 @@ function RootStack() {
   useEffect(() => {
     if (state.status !== "loading") SplashScreen.hideAsync();
     // Signed in, the user DB publishes the widgets (UserDbProvider); signed out, they say "Sign in".
-    if (state.status === "signed-out") publishSignedOutWidgets();
+    if (state.status === "signed-out") {
+      publishSignedOutWidgets();
+      void clearReminders();
+    }
   }, [state.status]);
 
   if (state.status === "loading") return null;

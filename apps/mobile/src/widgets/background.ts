@@ -2,6 +2,7 @@ import { AppState } from "react-native";
 import { getApiSessionToken, setApiSessionToken } from "../lib/api";
 import { readStoredSession } from "../lib/session";
 import { withBackgroundUserDb } from "../lib/user-db";
+import { refreshReminders } from "../reminders/schedule";
 import { refreshWidgets, widgetPublishesSettled } from "./refresh";
 
 /** Android asks every placed widget to draw (and a resize asks many times); one run covers them. */
@@ -20,7 +21,7 @@ async function run() {
     await db.state.catchUp({ timeoutMs: CATCH_UP_TIMEOUT_MS });
     // Whatever the sync got: offline, this still moves Today on to the current day.
     refreshWidgets(db.db);
-    await widgetPublishesSettled();
+    await Promise.all([widgetPublishesSettled(), refreshReminders(db.db, session.user.userId).settled]);
     // catchUp reconnects; the screens' DB keeps no connection while the app is in the background.
     if (AppState.currentState !== "active") db.state.dropConnection();
   });

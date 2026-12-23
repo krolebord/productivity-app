@@ -21,6 +21,7 @@
       "supportsTablet": true
     },
     "android": {
+      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#171717"
@@ -36,6 +37,7 @@
     },
     "plugins": [
       "expo-router",
+      ["expo-notifications", { "enableRemoteNotifications": false }],
       "expo-background-task",
       [
         "expo-dev-client",

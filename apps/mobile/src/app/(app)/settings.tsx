@@ -13,6 +13,7 @@ import { Segmented } from "../../components/ui/segmented";
 import { API_URL } from "../../lib/config";
 import { type DefaultHome, setPreference, type ThemePreference, usePreference } from "../../lib/preferences";
 import { useSession } from "../../lib/session";
+import { NotificationSettings } from "../../reminders/settings";
 
 const THEME_OPTIONS = [
   { value: "system", label: "System" },
@@ -28,7 +29,7 @@ const HOME_OPTIONS = [
 export default function SettingsScreen() {
   const router = useRouter();
   const db = useDb();
-  const { signOut } = useSession();
+  const { signOut, state } = useSession();
   const [signingOut, setSigningOut] = useState(false);
   const theme = usePreference("theme");
   const defaultHome = usePreference("defaultHome");
@@ -82,6 +83,8 @@ export default function SettingsScreen() {
             />
           </View>
         </FormSection>
+
+        {state.status === "signed-in" && <NotificationSettings userId={state.user.userId} />}
 
         <FormSection
           title="Timezone"

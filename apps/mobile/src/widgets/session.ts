@@ -4,6 +4,7 @@ import type { UserDb } from "@productivity/core/user-db/migrations";
 import type { RecordedQuery } from "@productivity/core/widgets/reader";
 import type { SyncedDb } from "@sqlite-sync/react-native";
 import { AppState } from "react-native";
+import { onReminderSettingsChanged, refreshReminders } from "../reminders/schedule";
 import { refreshWidgets } from "./refresh";
 
 /** How long edits settle before widgets are rebuilt; typing in a note autosaves far more often. */
@@ -39,12 +40,12 @@ function waitForInitialSync(db: SyncedDb<UserDb>) {
 }
 
 /**
- * Keeps the home-screen widgets current while a user DB is open: publishes once the first sync
+ * Keeps the home-screen widgets and scheduled reminders current while a user DB is open: publishes once the first sync
  * settles, again (debounced) whenever a query a widget was built from changes, at local midnight,
  * when the app returns to the foreground, and right away when it goes to the background. Returns
  * a function that stops it; signing out publishes the signed-out state separately.
  */
-export function startWidgetPublishing(db: SyncedDb<UserDb>): () => void {
+export function startWidgetPublishing(db: SyncedDb<UserDb>, userId: string): () => void {
   let stopped = false;
   let ready = false;
   let debounce: ReturnType<typeof setTimeout> | undefined;
@@ -55,7 +56,13 @@ export function startWidgetPublishing(db: SyncedDb<UserDb>): () => void {
     clearTimeout(debounce);
     if (stopped) return;
     try {
-      watch(refreshWidgets(db.db));
+      const queries = refreshWidgets(db.db);
+      try {
+        queries.push(...refreshReminders(db.db, userId).queries);
+      } catch (error) {
+        console.warn("Couldn't refresh reminders", error);
+      }
+      watch(queries);
     } catch (error) {
       console.warn("Couldn't refresh the widgets", error);
     }
@@ -102,6 +109,7 @@ export function startWidgetPublishing(db: SyncedDb<UserDb>): () => void {
     else if (state === "active") refreshSoon(500);
   });
 
+  const stopSettings = onReminderSettingsChanged(refresh);
   void waitForInitialSync(db).then(() => {
     ready = true;
     refresh();
@@ -112,6 +120,7 @@ export function startWidgetPublishing(db: SyncedDb<UserDb>): () => void {
     clearTimeout(debounce);
     clearTimeout(midnight);
     appState.remove();
+    stopSettings();
     for (const unsubscribe of watched.values()) unsubscribe();
     watched.clear();
   };

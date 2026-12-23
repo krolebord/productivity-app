@@ -110,7 +110,7 @@ export function UserDbProvider({
       (db) => {
         if (cancelled) return;
         const stopReload = db.subscribe("reload-requested", () => setEpoch((value) => value + 1)).unsubscribe;
-        const stopWidgets = startWidgetPublishing(db);
+        const stopWidgets = startWidgetPublishing(db, userId);
         unsubscribe = () => {
           stopReload();
           stopWidgets();

@@ -6,6 +6,7 @@ import { TimeZoneWatcher } from "../../components/time-zone-watcher";
 import { Button } from "../../components/ui/button";
 import { useSession } from "../../lib/session";
 import { UserDbProvider } from "../../lib/user-db";
+import { ReminderResponses } from "../../reminders/responses";
 
 // A cold widget/deep-link launch must still have somewhere to go when the editor closes,
 // including the system Back action. Keep the tabs beneath directly opened screens.
@@ -40,6 +41,7 @@ export default function AppLayout() {
         </View>
       )}
     >
+      <ReminderResponses userId={state.user.userId} />
       <SyncStatusMonitor />
       <TimeZoneWatcher />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: background } }}>

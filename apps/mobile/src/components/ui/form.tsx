@@ -78,7 +78,7 @@ export function FormSwitch({
 }) {
   return (
     <FormRow label={label} last={last}>
-      <Switch value={value} onValueChange={onValueChange} />
+      <Switch accessibilityLabel={label} value={value} onValueChange={onValueChange} />
     </FormRow>
   );
 }

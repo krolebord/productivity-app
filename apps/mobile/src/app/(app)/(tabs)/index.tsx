@@ -16,7 +16,7 @@ import { isCalendarBackedTask } from "@productivity/core/google-calendar/mapping
 import { useReorderable } from "@productivity/core/use-reorderable";
 import { useDb } from "@productivity/core/user-db/db-context";
 import { differenceInCalendarDays, format } from "date-fns";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, type TextInputInstance, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
@@ -56,6 +56,11 @@ export default function TodayScreen() {
   const contentInset = useTabContentInset();
   const agenda = useAgenda(useCurrentDayKey(), { keepMonthGrid: true });
   const router = useRouter();
+  const { reminder } = useLocalSearchParams<{ reminder?: string }>();
+  const { goToToday } = agenda;
+  useEffect(() => {
+    if (reminder) goToToday();
+  }, [reminder, goToToday]);
   const [showCompleted, setShowCompleted] = useState(false);
   const [dragging, setDragging] = useState(false);
 
