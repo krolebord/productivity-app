@@ -61,7 +61,7 @@ in `apps/mobile/src/lib/user-db.tsx` and uses core's `data/*` hooks like the web
   line with core's `setMarkdownTaskChecked`. It requires the New Architecture. Its code
   highlighting, LaTeX and video assets are opted out under `enriched-markdown` in both
   package.jsons (the root one stops the download, which pnpm skips anyway as an ignored build
-  script; the app one is read at `pod install`), so `katex` isn't needed.
+  script; the app one is read by Android's Gradle and at `pod install`), so `katex` isn't needed.
 - Markdown links to `/open/<table>/<id>` (core's `in-app-links.ts`) open that row's editor on both apps; the
   assistant and MCP server are told to write them. On web, `routes/_app/open.$table.$id.tsx` serves them from outside.
 - Charts use victory-native (Skia + Reanimated + Gesture Handler) where the web uses recharts;
@@ -123,7 +123,7 @@ in `apps/mobile/src/lib/user-db.tsx` and uses core's `data/*` hooks like the web
   the bottom bar ended up behind the keyboard. Prefer the library's components for new keyboard work;
   older screens still use RN's `KeyboardAvoidingView` / `automaticallyAdjustKeyboardInsets`.
 - `babel.config.js` adds one local plugin (`babel/hermes-async-arrow-rest-pattern.js`): Hermes in RN
-  0.88.1 can't parse `async (...[a, b]) =>`, which oRPC's client ships, and babel-preset-expo 58.0.24
+  0.88.2 can't parse `async (...[a, b]) =>`, which oRPC's client ships, and babel-preset-expo 58.0.24
   dropped its own fix. Its comment says how to check whether it can be deleted.
 - Short pickers open in `FormSheet` from `components/ui/form-sheet.tsx` (long ones in `PickerScreen`), a wrapper around
   react-native-screens' experimental `FormSheet` (Biome blocks importing it directly). It's experimental API:

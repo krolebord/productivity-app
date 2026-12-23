@@ -1,5 +1,5 @@
 /**
- * Hermes (React Native 0.88.1) can't parse an async arrow function whose rest parameter is a
+ * Hermes (React Native 0.88.2) can't parse an async arrow function whose rest parameter is a
  * destructuring pattern, `async (...[a, b = {}]) => …` ("invalid destructuring target"). oRPC's
  * client ships exactly that, so the app crashed on launch once babel-preset-expo 58.0.24 dropped
  * its own fix for it (`fix-hermes-v1-async-arrow-non-simple-params`, still in 58.0.13).
