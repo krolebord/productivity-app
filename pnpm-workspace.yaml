@@ -21,7 +21,7 @@ catalog:
   "@orpc/server": ^1.17.4
   tsx: ^4.23.16
   typescript: ^7.0.2
-  vitest: ^4.1.12
+  vitest: ^5.1.2
 
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
