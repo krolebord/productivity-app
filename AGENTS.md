@@ -88,8 +88,6 @@ in `apps/mobile/src/lib/user-db.tsx` and uses core's `data/*` hooks like the web
   app config change needs a new build. The script drops `APP_VARIANT` and `EXPO_PUBLIC_API_URL`, which
   the dev preset sets, so an update can't point release builds at the dev server or miss their fingerprint.
 - The sync WebSocket authenticates with the same `Authorization: Bearer` session token.
-- `metro.config.js` stubs kysely's Node-only `FileMigrationProvider`, whose dynamic
-  `import()` Hermes can't compile.
 - Mobile signs in with the emailed 6-digit code (`auth.mobile.*` procedures) and gets the
   session back as a token it sends as `Authorization: Bearer`; `getAuthFromHeaders`
   accepts that or the web cookie. The procedures mobile calls are declared as an oRPC

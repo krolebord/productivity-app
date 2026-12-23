@@ -50,7 +50,6 @@
       "react-native-enriched-markdown"
     ],
     "patchedDependencies": {
-      "kysely-d1@0.4.0": "patches/kysely-d1@0.4.0.patch",
       "@op-engineering/op-sqlite@18.2.5": "patches/@op-engineering__op-sqlite@18.2.5.patch",
       "react-native-android-widget@0.26.1": "patches/react-native-android-widget@0.26.1.patch",
       "@cloudflare/think@0.24.0": "patches/@cloudflare__think@0.24.0.patch",

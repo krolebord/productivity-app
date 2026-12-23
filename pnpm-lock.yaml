@@ -40,8 +40,8 @@ catalogs:
       specifier: ^4.4.0
       version: 4.4.0
     kysely:
-      specifier: ^0.28.20
-      version: 0.28.20
+      specifier: ^0.29.9
+      version: 0.29.9
     react:
       specifier: 19.3.0
       version: 19.3.0
@@ -74,9 +74,6 @@ patchedDependencies:
   agents@0.34.0:
     hash: 808d81a4390f9ed451feaef35a39933be951b7f2580209e6247c1ad841e8c61b
     path: patches/agents@0.34.0.patch
-  kysely-d1@0.4.0:
-    hash: ffb33da67f9601664529825c91953d7f1b2c16d0273699debf515d2dc2e9f139
-    path: patches/kysely-d1@0.4.0.patch
   react-native-android-widget@0.26.1:
     hash: 68c81abff3e5884b44749a19467c3e7d4803a6968327ceb64b05691047edb6f4
     path: patches/react-native-android-widget@0.26.1.patch
@@ -114,13 +111,13 @@ importers:
         version: 9.2.1(expo@58.1.3)(react-native@0.88.2(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.4)(react@19.3.0))(react@19.3.0)
       '@sqlite-sync/core':
         specifier: 'catalog:'
-        version: 0.14.5(kysely@0.28.20)
+        version: 0.14.5(kysely@0.29.9)
       '@sqlite-sync/react':
         specifier: 'catalog:'
-        version: 0.14.5(@sqlite-sync/core@0.14.5(kysely@0.28.20))(kysely@0.28.20)(react@19.3.0)
+        version: 0.14.5(@sqlite-sync/core@0.14.5(kysely@0.29.9))(kysely@0.29.9)(react@19.3.0)
       '@sqlite-sync/react-native':
         specifier: 'catalog:'
-        version: 0.14.5(@op-engineering/op-sqlite@18.2.5(patch_hash=ba9a089c70e7012ce36cf77ee2380fb8cb0419b71c39833b2c5f782470b0404c)(react-native@0.88.2(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.4)(react@19.3.0))(react@19.3.0))(@sqlite-sync/core@0.14.5(kysely@0.28.20))(kysely@0.28.20)(react-native-get-random-values@2.1.0(react-native@0.88.2(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.4)(react@19.3.0)))(react-native@0.88.2(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.4)(react@19.3.0))
+        version: 0.14.5(@op-engineering/op-sqlite@18.2.5(patch_hash=ba9a089c70e7012ce36cf77ee2380fb8cb0419b71c39833b2c5f782470b0404c)(react-native@0.88.2(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.4)(react@19.3.0))(react@19.3.0))(@sqlite-sync/core@0.14.5(kysely@0.29.9))(kysely@0.29.9)(react-native-get-random-values@2.1.0(react-native@0.88.2(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.4)(react@19.3.0)))(react-native@0.88.2(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.4)(react@19.3.0))
       date-fns:
         specifier: 'catalog:'
         version: 4.4.0
@@ -183,7 +180,7 @@ importers:
         version: 58.0.33(@babel/core@7.29.7)(expo@58.1.3)(react-dom@19.3.0(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(react-native@0.88.2(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.4)(react@19.3.0))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.4)(react@19.3.0))(react@19.3.0)
       kysely:
         specifier: 'catalog:'
-        version: 0.28.20
+        version: 0.29.9
       react:
         specifier: 'catalog:'
         version: 19.3.0
@@ -301,19 +298,19 @@ importers:
         version: 1.0.12(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@sqlite-sync/ai':
         specifier: ^0.14.5
-        version: 0.14.5(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.1)(zod@4.6.7))(@sqlite-sync/core@0.14.5(kysely@0.28.20))(ai@7.1.8(zod@4.6.7))(zod@4.6.7)
+        version: 0.14.5(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.1)(zod@4.6.7))(@sqlite-sync/core@0.14.5(kysely@0.29.9))(ai@7.1.8(zod@4.6.7))(zod@4.6.7)
       '@sqlite-sync/cloudflare':
         specifier: ^0.14.5
-        version: 0.14.5(@cloudflare/workers-types@5.20261210.1)(@sqlite-sync/core@0.14.5(kysely@0.28.20))(kysely@0.28.20)
+        version: 0.14.5(@cloudflare/workers-types@5.20261210.1)(@sqlite-sync/core@0.14.5(kysely@0.29.9))(kysely@0.29.9)
       '@sqlite-sync/core':
         specifier: 'catalog:'
-        version: 0.14.5(kysely@0.28.20)
+        version: 0.14.5(kysely@0.29.9)
       '@sqlite-sync/devtools':
         specifier: ^0.14.5
-        version: 0.14.5(@sqlite-sync/core@0.14.5(kysely@0.28.20))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        version: 0.14.5(@sqlite-sync/core@0.14.5(kysely@0.29.9))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@sqlite-sync/react':
         specifier: 'catalog:'
-        version: 0.14.5(@sqlite-sync/core@0.14.5(kysely@0.28.20))(kysely@0.28.20)(react@19.3.0)
+        version: 0.14.5(@sqlite-sync/core@0.14.5(kysely@0.29.9))(kysely@0.29.9)(react@19.3.0)
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1))
@@ -394,10 +391,10 @@ importers:
         version: 0.2.0(@cloudflare/workers-types@5.20261210.1)
       kysely:
         specifier: 'catalog:'
-        version: 0.28.20
+        version: 0.29.9
       kysely-d1:
         specifier: ^0.4.0
-        version: 0.4.0(patch_hash=ffb33da67f9601664529825c91953d7f1b2c16d0273699debf515d2dc2e9f139)(kysely@0.28.20)
+        version: 0.4.0(kysely@0.29.9)
       lucide-react:
         specifier: ^1.93.0
         version: 1.93.0(@types/react@19.3.4)(react@19.3.0)
@@ -497,10 +494,10 @@ importers:
         version: 1.17.4(@opentelemetry/api@1.9.1)
       '@sqlite-sync/core':
         specifier: 'catalog:'
-        version: 0.14.5(kysely@0.28.20)
+        version: 0.14.5(kysely@0.29.9)
       '@sqlite-sync/react':
         specifier: 'catalog:'
-        version: 0.14.5(@sqlite-sync/core@0.14.5(kysely@0.28.20))(kysely@0.28.20)(react@19.3.0)
+        version: 0.14.5(@sqlite-sync/core@0.14.5(kysely@0.29.9))(kysely@0.29.9)(react@19.3.0)
       '@tanstack/react-form':
         specifier: 'catalog:'
         version: 1.33.6(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -509,7 +506,7 @@ importers:
         version: 4.4.0
       kysely:
         specifier: 'catalog:'
-        version: 0.28.20
+        version: 0.29.9
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -6856,9 +6853,9 @@ packages:
     peerDependencies:
       kysely: '*'
 
-  kysely@0.28.20:
-    resolution: {integrity: sha512-D7rXCs0Psxq2hqjg15PGzk/k2bsWY1ohT9o/Xzl8SzgWExT6GiHCz4Z0NP1z5uOE3WBG7gJ46kYdgLYCOlaLoA==}
-    engines: {node: '>=20.0.0'}
+  kysely@0.29.9:
+    resolution: {integrity: sha512-K48ErswC3MlIcBqR0pYIIEl+n9rIgwxgzaM1FxKHMXn7egxr1NHj7bCeF98mXl9A3/QoL5I7mo5S/mLXgeDgGA==}
+    engines: {node: '>=22.0.0'}
 
   lan-network@0.2.1:
     resolution: {integrity: sha512-ONPnazC96VKDntab9j9JKwIWhZ4ZUceB4A9Epu4Ssg0hYFmtHZSeQ+n15nIwTFmcBUKtExOer8WTJ4GF9MO64A==}
@@ -12757,46 +12754,46 @@ snapshots:
 
   '@speed-highlight/core@1.2.16': {}
 
-  '@sqlite-sync/ai@0.14.5(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.1)(zod@4.6.7))(@sqlite-sync/core@0.14.5(kysely@0.28.20))(ai@7.1.8(zod@4.6.7))(zod@4.6.7)':
+  '@sqlite-sync/ai@0.14.5(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.1)(zod@4.6.7))(@sqlite-sync/core@0.14.5(kysely@0.29.9))(ai@7.1.8(zod@4.6.7))(zod@4.6.7)':
     dependencies:
-      '@sqlite-sync/core': 0.14.5(kysely@0.28.20)
+      '@sqlite-sync/core': 0.14.5(kysely@0.29.9)
       ai: 7.1.8(zod@4.6.7)
       zod: 4.6.7
     optionalDependencies:
       '@modelcontextprotocol/sdk': 1.32.2(@cfworker/json-schema@4.1.1)(zod@4.6.7)
 
-  '@sqlite-sync/cloudflare@0.14.5(@cloudflare/workers-types@5.20261210.1)(@sqlite-sync/core@0.14.5(kysely@0.28.20))(kysely@0.28.20)':
+  '@sqlite-sync/cloudflare@0.14.5(@cloudflare/workers-types@5.20261210.1)(@sqlite-sync/core@0.14.5(kysely@0.29.9))(kysely@0.29.9)':
     dependencies:
       '@cloudflare/workers-types': 5.20261210.1
-      '@sqlite-sync/core': 0.14.5(kysely@0.28.20)
-      kysely: 0.28.20
+      '@sqlite-sync/core': 0.14.5(kysely@0.29.9)
+      kysely: 0.29.9
 
-  '@sqlite-sync/core@0.14.5(kysely@0.28.20)':
+  '@sqlite-sync/core@0.14.5(kysely@0.29.9)':
     dependencies:
       '@sqlite.org/sqlite-wasm': 3.53.0-build1
       idb-keyval: 6.3.0
-      kysely: 0.28.20
+      kysely: 0.29.9
       xxhash-wasm: 1.1.0
       zod: 4.6.5
 
-  '@sqlite-sync/devtools@0.14.5(@sqlite-sync/core@0.14.5(kysely@0.28.20))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@sqlite-sync/devtools@0.14.5(@sqlite-sync/core@0.14.5(kysely@0.29.9))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
-      '@sqlite-sync/core': 0.14.5(kysely@0.28.20)
+      '@sqlite-sync/core': 0.14.5(kysely@0.29.9)
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
 
-  '@sqlite-sync/react-native@0.14.5(@op-engineering/op-sqlite@18.2.5(patch_hash=ba9a089c70e7012ce36cf77ee2380fb8cb0419b71c39833b2c5f782470b0404c)(react-native@0.88.2(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.4)(react@19.3.0))(react@19.3.0))(@sqlite-sync/core@0.14.5(kysely@0.28.20))(kysely@0.28.20)(react-native-get-random-values@2.1.0(react-native@0.88.2(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.4)(react@19.3.0)))(react-native@0.88.2(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.4)(react@19.3.0))':
+  '@sqlite-sync/react-native@0.14.5(@op-engineering/op-sqlite@18.2.5(patch_hash=ba9a089c70e7012ce36cf77ee2380fb8cb0419b71c39833b2c5f782470b0404c)(react-native@0.88.2(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.4)(react@19.3.0))(react@19.3.0))(@sqlite-sync/core@0.14.5(kysely@0.29.9))(kysely@0.29.9)(react-native-get-random-values@2.1.0(react-native@0.88.2(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.4)(react@19.3.0)))(react-native@0.88.2(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.4)(react@19.3.0))':
     dependencies:
       '@op-engineering/op-sqlite': 18.2.5(patch_hash=ba9a089c70e7012ce36cf77ee2380fb8cb0419b71c39833b2c5f782470b0404c)(react-native@0.88.2(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.4)(react@19.3.0))(react@19.3.0)
-      '@sqlite-sync/core': 0.14.5(kysely@0.28.20)
-      kysely: 0.28.20
+      '@sqlite-sync/core': 0.14.5(kysely@0.29.9)
+      kysely: 0.29.9
       react-native: 0.88.2(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.4)(react@19.3.0)
       react-native-get-random-values: 2.1.0(react-native@0.88.2(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.4)(react@19.3.0))
 
-  '@sqlite-sync/react@0.14.5(@sqlite-sync/core@0.14.5(kysely@0.28.20))(kysely@0.28.20)(react@19.3.0)':
+  '@sqlite-sync/react@0.14.5(@sqlite-sync/core@0.14.5(kysely@0.29.9))(kysely@0.29.9)(react@19.3.0)':
     dependencies:
-      '@sqlite-sync/core': 0.14.5(kysely@0.28.20)
-      kysely: 0.28.20
+      '@sqlite-sync/core': 0.14.5(kysely@0.29.9)
+      kysely: 0.29.9
       react: 19.3.0
 
   '@sqlite.org/sqlite-wasm@3.53.0-build1': {}
@@ -15788,11 +15785,11 @@ snapshots:
 
   kleur@4.1.5: {}
 
-  kysely-d1@0.4.0(patch_hash=ffb33da67f9601664529825c91953d7f1b2c16d0273699debf515d2dc2e9f139)(kysely@0.28.20):
+  kysely-d1@0.4.0(kysely@0.29.9):
     dependencies:
-      kysely: 0.28.20
+      kysely: 0.29.9
 
-  kysely@0.28.20: {}
+  kysely@0.29.9: {}
 
   lan-network@0.2.1: {}
 
