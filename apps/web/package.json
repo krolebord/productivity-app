@@ -70,7 +70,7 @@
     "kysely-d1": "^0.4.0",
     "lucide-react": "^1.93.0",
     "partyserver": "^0.5.10",
-    "posthog-node": "^5.55.0",
+    "posthog-node": "^6.10.1",
     "react": "catalog:",
     "react-day-picker": "^10.0.3",
     "react-dom": "catalog:",
