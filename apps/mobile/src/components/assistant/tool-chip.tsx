@@ -9,7 +9,6 @@ export function ToolChip({
   failed = false,
   label,
   detail,
-  mono = false,
   onPress,
   accessibilityLabel,
   children,
@@ -18,8 +17,6 @@ export function ToolChip({
   failed?: boolean;
   label: string;
   detail?: string | null;
-  /** Raw tool names read as code, as on the web. */
-  mono?: boolean;
   onPress?: () => void;
   accessibilityLabel?: string;
   children?: ReactNode;
@@ -31,7 +28,7 @@ export function ToolChip({
         size={12}
         colorClassName={failed ? "accent-destructive" : "accent-muted-foreground"}
       />
-      <Text className={cn("shrink-0 text-muted-foreground text-xs", mono && "font-mono")}>{label}</Text>
+      <Text className="shrink-0 text-muted-foreground text-xs">{label}</Text>
       {detail ? (
         <Text numberOfLines={1} className="min-w-0 shrink text-muted-foreground/80 text-xs">
           {detail}

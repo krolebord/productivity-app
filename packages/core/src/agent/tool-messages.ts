@@ -77,6 +77,8 @@ const TOOL_LABELS: Record<string, string> = {
   proposeTransactions: "Proposed transactions",
   askUser: "Asked a question",
   saveDownload: "Saved a file",
+  web_search: "Searched the web",
+  web_extract: "Read pages",
 };
 
 /** A readable label for a tool row without a dedicated renderer; unknown names are humanized. */

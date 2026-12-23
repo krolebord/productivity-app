@@ -362,8 +362,9 @@ function WebToolDetails({ name, payload }: { name: string; payload: WebToolPaylo
 function WebToolChip({ name, failed, data }: { name: string; failed: boolean; data: string }) {
   const payload = toolPayload<WebToolPayload>(data);
   const icon = name === "web_search" ? Search : Globe;
-  const title = name === "web_search" ? "Searched the web" : "Read pages";
-  const line = <ToolTraceLine icon={icon} title={title} description={webToolSummary(name, payload)} failed={failed} />;
+  const line = (
+    <ToolTraceLine icon={icon} title={toolLabel(name)} description={webToolSummary(name, payload)} failed={failed} />
+  );
 
   if (failed) return <div>{line}</div>;
 

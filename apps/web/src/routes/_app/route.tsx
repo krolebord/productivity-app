@@ -23,6 +23,7 @@ import { TodayPanel } from "@/components/today/today-panel";
 import { TransactionDialog } from "@/components/transaction-dialog";
 import { useAssistantStore } from "@/lib/assistant-store";
 import { clearCachedAuth, readCachedAuth, writeCachedAuth } from "@/lib/auth-cache";
+import { rememberReturnPath } from "@/lib/return-path";
 import { useIsAssistantPage } from "@/lib/use-assistant-surface";
 import { useIsDesktop } from "@/lib/use-media-query";
 import { useVisualViewport } from "@/lib/use-visual-viewport";
@@ -35,7 +36,7 @@ let cachedDb: { userId: string; db: Awaited<ReturnType<typeof initUserDb>> } | n
 export const Route = createFileRoute("/_app")({
   component: RouteComponent,
   shouldReload: false,
-  loader: async ({ context }) => {
+  loader: async ({ context, location }) => {
     let auth: ReturnType<typeof readCachedAuth>;
     try {
       const fetched = await context.queryClient.ensureQueryData(orpc.auth.getAuth.queryOptions());
@@ -47,6 +48,7 @@ export const Route = createFileRoute("/_app")({
       // data is local anyway, and sync will re-authenticate when it connects.
       if (error instanceof ORPCError && error.code === "UNAUTHORIZED") {
         clearCachedAuth();
+        rememberReturnPath(location.href);
         throw redirect({ to: "/sign-in" });
       }
       auth = readCachedAuth();

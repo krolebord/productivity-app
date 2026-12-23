@@ -4,7 +4,6 @@ import type { ConversationTurnFile } from "@productivity/core/agent/conversation
 import { formatFileSize } from "@productivity/core/agent/format";
 import { PROPOSAL_TOOL_NAME } from "@productivity/core/agent/proposal-edits";
 import {
-  CONTEXT_SUMMARY_TOOL_NAME,
   downloadFileFromData,
   isMemoryToolName,
   linkHostname,
@@ -98,7 +97,7 @@ function WebToolChip({ name, failed, data }: { name: string; failed: boolean; da
           size={12}
           colorClassName={failed ? "accent-destructive" : "accent-muted-foreground"}
         />
-        <Text className="font-mono text-muted-foreground text-xs">{name}</Text>
+        <Text className="shrink-0 text-muted-foreground text-xs">{toolLabel(name)}</Text>
         {webToolSummary(name, payload) ? (
           <Text numberOfLines={1} className="min-w-0 shrink text-muted-foreground/80 text-xs">
             {webToolSummary(name, payload)}
@@ -256,7 +255,7 @@ export function ToolMessage({ message, conversationId }: { message: Conversation
   }
   if (toolName === "renderTransactions" && !failed) {
     return (
-      <CardBoundary fallback={<ToolChip icon="check" label={toolName} mono />} resetKey={data}>
+      <CardBoundary fallback={<ToolChip icon="check" label={toolLabel(toolName)} />} resetKey={data}>
         <TransactionsCard spec={parseToolData(data)} />
       </CardBoundary>
     );
@@ -272,8 +271,5 @@ export function ToolMessage({ message, conversationId }: { message: Conversation
     const input = parseAskUser(data);
     return <ToolChip icon="help-circle" label="Asked" detail={input ? askUserLabel(input) : undefined} />;
   }
-  if (toolName === CONTEXT_SUMMARY_TOOL_NAME || toolName === PROPOSAL_TOOL_NAME) {
-    return <ToolChip icon="check" failed={failed} label={toolLabel(toolName)} />;
-  }
-  return <ToolChip icon="check" failed={failed} label={toolName || "tool"} mono />;
+  return <ToolChip icon="check" failed={failed} label={toolLabel(toolName)} />;
 }

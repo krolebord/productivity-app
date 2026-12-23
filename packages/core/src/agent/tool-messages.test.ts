@@ -68,6 +68,7 @@ describe("toolLabel", () => {
   it("names known tools and humanizes the rest", () => {
     expect(toolLabel("queryDb")).toBe("Queried your data");
     expect(toolLabel("execute")).toBe("Ran code");
+    expect(toolLabel("web_search")).toBe("Searched the web");
     expect(toolLabel("listCalendarEvents")).toBe("List calendar events");
     expect(toolLabel("send_email")).toBe("Send email");
     expect(toolLabel("")).toBe("Used a tool");
