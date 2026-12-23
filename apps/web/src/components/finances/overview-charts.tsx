@@ -293,7 +293,8 @@ export function OverviewCharts({
           <YAxis tickLine={false} axisLine={false} width={56} tickFormatter={formatCompactNumber} />
           <ChartTooltip content={<CashFlowTooltipContent baseCurrency={baseCurrency} />} />
           <ChartLegend content={<ChartLegendContent />} />
-          <Bar dataKey="income" fill="var(--color-income)" radius={4} />
+          {/* Recharts puts stacked bars before unstacked ones, so income needs a stack to stay on the left. */}
+          <Bar dataKey="income" stackId="income" fill="var(--color-income)" radius={4} />
           {IMPORTANCE_TIERS.map((tier) => (
             <Bar
               key={tier}
