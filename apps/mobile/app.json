@@ -37,7 +37,14 @@
     },
     "plugins": [
       "expo-router",
-      ["expo-notifications", { "enableRemoteNotifications": false }],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#421BEB",
+          "enableRemoteNotifications": false
+        }
+      ],
       "expo-background-task",
       [
         "expo-dev-client",
