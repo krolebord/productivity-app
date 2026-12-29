@@ -44,6 +44,8 @@ export const SUPPORTED_MODELS = [
     default: true,
     reasoningEffort: "medium",
     aliases: ["meta/muse-spark-1.3-contributor"],
+    // Meta's own endpoint rejects some regions the Worker calls from, but only it reads PDFs. Azure drops them silently.
+    providers: ["google-vertex/global", "meta"],
   },
   {
     id: "deepseek/deepseek-v4.1-flash-1214",
@@ -54,7 +56,13 @@ export const SUPPORTED_MODELS = [
   { id: "anthropic/claude-haiku-5.5", name: "Claude Haiku 5.5" },
   { id: "openai/gpt-6.1-terra", name: "GPT-6.1 Terra" },
   // Legacy — kept resolvable for existing conversations, hidden from the picker.
-  { id: "meta/muse-ember", name: "Muse Ember", reasoningEffort: "medium", selectable: false },
+  {
+    id: "meta/muse-ember",
+    name: "Muse Ember",
+    reasoningEffort: "medium",
+    selectable: false,
+    providers: ["google-vertex/global", "meta"],
+  },
   { id: "z-ai/glm-5.3-flash", name: "GLM 5.3 Flash", aliases: ["stealth/ox-alpha"], selectable: false },
   { id: "deepseek/deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash (0910)", selectable: false },
   { id: "openai/gpt-5.6-luna", name: "GPT-5.6 Luna", reasoningEffort: "high", selectable: false },

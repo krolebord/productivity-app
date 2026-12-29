@@ -24,6 +24,14 @@ describe("default model", () => {
     expect(resolveAssistantModelId("meta/muse-spark-1.3-contributor")).toBe("meta/muse-ember-1.1");
   });
 
+  it("prefers Google for Muse Ember, with Meta as the backup", () => {
+    for (const id of ["meta/muse-ember-1.1", "meta/muse-ember"] as const) {
+      expect(assistantModelProviderRouting(id)).toEqual({
+        provider: { order: ["google-vertex/global", "meta"], allow_fallbacks: false },
+      });
+    }
+  });
+
   it("offers DeepSeek V4.1 Flash pinned to its providers", () => {
     const deepseek = SELECTABLE_ASSISTANT_MODELS.find((model) => model.id === "deepseek/deepseek-v4.1-flash-1214");
     expect(deepseek?.providers).toEqual(["fireworks", "crusoe/fp8", "cohere/fp8"]);

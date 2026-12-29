@@ -28,6 +28,10 @@ export const ASSISTANT_MODELS = [
     reasoningEffort: "medium",
     aliases: [
       "meta/muse-spark-1.3-contributor"
+    ],
+    providers: [
+      "google-vertex/global",
+      "meta"
     ]
   },
   {
@@ -123,7 +127,11 @@ export const ASSISTANT_MODELS = [
       "xhigh"
     ],
     reasoningEffort: "medium",
-    selectable: false
+    selectable: false,
+    providers: [
+      "google-vertex/global",
+      "meta"
+    ]
   },
   {
     id: "z-ai/glm-5.3-flash",
