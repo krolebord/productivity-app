@@ -1,6 +1,8 @@
-import { effectiveRows, proposalEntry, proposalImportSummary } from "@productivity/core/agent/proposal-edits";
+import { effectiveRows, proposalImportSummary } from "@productivity/core/agent/proposal-edits";
 import { rowIsFlagged, type TransactionProposal } from "@productivity/core/agent/transaction-proposal";
 import { useAccounts } from "@productivity/core/data/accounts";
+import { setProposalStatus, useProposalEntry } from "@productivity/core/data/proposals";
+import { useDb } from "@productivity/core/user-db/db-context";
 import { Import, MoreHorizontal, ScrollText, X } from "lucide-react";
 import { useContext, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -12,19 +14,18 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { InputGroupAddon } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
-import { useProposalEditsStore } from "@/lib/proposal-edits-store";
 import { ProposalChatContext, proposalElementId, proposalRowElementId } from "./proposal-chat-context";
 
 /** The chat's open proposal, docked on the composer so its import stays in reach. */
 export function ProposalComposerBar({ proposal }: { proposal: TransactionProposal }) {
-  const { busy, approveProposal } = useContext(ProposalChatContext);
-  const entry = useProposalEditsStore((state) => proposalEntry(state.byProposal, proposal.proposalId));
-  const setStatus = useProposalEditsStore((state) => state.setStatus);
+  const { db } = useDb();
+  const { busy, approveProposal, importingProposalId } = useContext(ProposalChatContext);
+  const entry = useProposalEntry(proposal.proposalId);
   const accounts = useAccounts();
   const [approving, setApproving] = useState(false);
 
   const rows = useMemo(() => effectiveRows(proposal, entry), [proposal, entry]);
-  if (entry.status !== "open") return null;
+  if (entry.status !== "open" || importingProposalId === proposal.proposalId) return null;
 
   const count = rows.filter((row) => row.included).length;
   const summary = proposalImportSummary(rows, proposal.accountId, accounts);
@@ -99,7 +100,7 @@ export function ProposalComposerBar({ proposal }: { proposal: TransactionProposa
             <DropdownMenuItem
               variant="destructive"
               disabled={busy || approving}
-              onClick={() => setStatus(proposal.proposalId, "dismissed")}
+              onClick={() => setProposalStatus(db, proposal.proposalId, "dismissed")}
             >
               <X />
               Discard proposal

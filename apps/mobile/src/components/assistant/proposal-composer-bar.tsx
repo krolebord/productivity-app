@@ -1,9 +1,10 @@
 import { effectiveRows, proposalImportSummary } from "@productivity/core/agent/proposal-edits";
 import { rowIsFlagged, type TransactionProposal } from "@productivity/core/agent/transaction-proposal";
 import { useAccounts } from "@productivity/core/data/accounts";
+import { setProposalStatus, useProposalEntry } from "@productivity/core/data/proposals";
+import { useDb } from "@productivity/core/user-db/db-context";
 import { useContext, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { setProposalStatus, useProposalEntry } from "../../lib/proposal-edits";
 import { ActionSheet } from "../ui/action-sheet";
 import { Icon } from "../ui/icon";
 import { IconButton } from "../ui/icon-button";
@@ -22,14 +23,15 @@ export function ProposalComposerBar({
   onShowCard: () => void;
   onShowRow: (rowId: string) => void;
 }) {
-  const { busy, approveProposal } = useContext(ProposalChatContext);
+  const { db } = useDb();
+  const { busy, approveProposal, importingProposalId } = useContext(ProposalChatContext);
   const entry = useProposalEntry(proposal.proposalId);
   const accounts = useAccounts();
   const [approving, setApproving] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
   const rows = useMemo(() => effectiveRows(proposal, entry), [proposal, entry]);
-  if (entry.status !== "open") return null;
+  if (entry.status !== "open" || importingProposalId === proposal.proposalId) return null;
 
   const count = rows.filter((row) => row.included).length;
   const flagged = rows.filter(rowIsFlagged);
@@ -89,7 +91,7 @@ export function ProposalComposerBar({
             icon: "x",
             destructive: true,
             disabled: busy || approving,
-            onPress: () => setProposalStatus(proposal.proposalId, "dismissed"),
+            onPress: () => setProposalStatus(db, proposal.proposalId, "dismissed"),
           },
         ]}
       />

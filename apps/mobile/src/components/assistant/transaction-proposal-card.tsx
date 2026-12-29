@@ -22,19 +22,20 @@ import {
 } from "@productivity/core/agent/transaction-proposal";
 import { formatBalance } from "@productivity/core/currency/format";
 import { useAccounts } from "@productivity/core/data/accounts";
+import {
+  editProposalRow,
+  getProposalEntry,
+  setProposalStatus,
+  useProposalEntry,
+} from "@productivity/core/data/proposals";
 import { useTransactionsByIds } from "@productivity/core/data/transactions";
 import { formatShortDate } from "@productivity/core/date-time";
+import { useDb } from "@productivity/core/user-db/db-context";
 import { useRouter } from "expo-router";
 import { Fragment, useContext, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View, type ViewInstance } from "react-native";
 import { IMPORTANCE_STYLE, TRANSACTION_TYPE_STYLE } from "../../lib/finance";
-import {
-  editProposalRow,
-  getProposalEntry,
-  setProposalRowEditing,
-  setProposalStatus,
-  useProposalEntry,
-} from "../../lib/proposal-edits";
+import { setProposalRowEditing } from "../../lib/proposal-row-editing";
 import { cn } from "../../lib/utils";
 import { Checkbox } from "../ui/checkbox";
 import { Icon, MaterialIcon } from "../ui/icon";
@@ -50,6 +51,7 @@ export function TransactionProposalCard({ data }: { data: string }) {
 
 function ProposalCard({ proposal }: { proposal: TransactionProposal }) {
   const router = useRouter();
+  const { db } = useDb();
   const { latestProposalId, busy, importingProposalId, failedImportProposalId, registerTarget } =
     useContext(ProposalChatContext);
   const entry = useProposalEntry(proposal.proposalId);
@@ -65,10 +67,11 @@ function ProposalCard({ proposal }: { proposal: TransactionProposal }) {
   const accountById = new Map(accounts.map((account) => [account.id, account]));
 
   const id = proposal.proposalId;
-  const approved = entry.status === "approved";
+  // The server records the approval, so it reaches the entry a moment after the import starts.
+  const approved = entry.status === "approved" || importingProposalId === id;
   const dismissed = entry.status === "dismissed";
-  const replaced = entry.status === "open" && latestProposalId !== id;
-  const closed = approved || dismissed || replaced;
+  const replaced = !approved && entry.status === "open" && latestProposalId !== id;
+  const closed = approved || entry.status !== "open" || replaced;
   const editable = !closed && !busy;
 
   const includedCount = rows.filter((row) => row.included).length;
@@ -79,14 +82,14 @@ function ProposalCard({ proposal }: { proposal: TransactionProposal }) {
     ? (accountById.get(singleGroup.accountId)?.labelText ?? "Unknown account")
     : `${groups.length} accounts`;
 
-  const currentRows = () => effectiveRows(proposal, getProposalEntry(id));
+  const currentRows = () => effectiveRows(proposal, getProposalEntry(db, id));
 
   const answer = (row: EffectiveProposalRow, option: ProposalFlagOption) =>
-    editProposalRow(id, row.id, (edit) => answeredRowEdit(edit, option));
+    editProposalRow(db, id, row.id, (edit) => answeredRowEdit(edit, option));
 
   const save = (row: EffectiveProposalRow, values: ProposalRowFields) => {
     const base = baseById.get(row.id);
-    if (base) editProposalRow(id, row.id, (edit) => savedRowEdit(edit, base, values));
+    if (base) editProposalRow(db, id, row.id, (edit) => savedRowEdit(edit, base, values));
   };
 
   const openRow = (row: EffectiveProposalRow, push = true) => {
@@ -108,7 +111,7 @@ function ProposalCard({ proposal }: { proposal: TransactionProposal }) {
     if (push) router.push({ pathname: "/transaction/[id]", params: { id: "proposal" } });
   };
 
-  const collapsible = dismissed || replaced;
+  const collapsible = closed && !approved;
   const showRows = !collapsible || expanded;
 
   return (
@@ -133,7 +136,9 @@ function ProposalCard({ proposal }: { proposal: TransactionProposal }) {
                   ? `Discarded · ${transactionCount}`
                   : replaced
                     ? `Replaced by an updated proposal below · ${transactionCount}`
-                    : [accountsCaption, proposalDateRange(rows)].filter(Boolean).join(" · ")
+                    : closed
+                      ? `No longer open · ${transactionCount}`
+                      : [accountsCaption, proposalDateRange(rows)].filter(Boolean).join(" · ")
             }
             includedCount={includedCount}
           />
@@ -142,7 +147,7 @@ function ProposalCard({ proposal }: { proposal: TransactionProposal }) {
           <Pressable
             accessibilityRole="button"
             disabled={busy}
-            onPress={() => setProposalStatus(id, "open")}
+            onPress={() => setProposalStatus(db, id, "open")}
             className="h-8 justify-center rounded-md border border-border px-3 active:bg-muted disabled:opacity-50"
           >
             <Text className="font-medium text-foreground text-xs">Reopen</Text>
@@ -205,12 +210,12 @@ function ProposalCard({ proposal }: { proposal: TransactionProposal }) {
                     flag={!closed && rowIsFlagged(row) ? row.flag : null}
                     disabled={!editable}
                     divided={rowIndex > 0 || !singleGroup}
-                    onToggle={() => editProposalRow(id, row.id, (edit) => ({ ...edit, included: !row.included }))}
+                    onToggle={() => editProposalRow(db, id, row.id, (edit) => ({ ...edit, included: !row.included }))}
                     onOpen={() => openRow(row)}
                     onAnswer={(option) => answer(row, option)}
                     onRevert={
                       editable && (row.edited || row.answer !== null)
-                        ? () => editProposalRow(id, row.id, revertedRowEdit)
+                        ? () => editProposalRow(db, id, row.id, revertedRowEdit)
                         : undefined
                     }
                   />

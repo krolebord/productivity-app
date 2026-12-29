@@ -8,6 +8,7 @@ import {
 import { inferCategoryImportance } from "@productivity/core/finance/category-importance";
 import { generateId } from "@sqlite-sync/core";
 import { tool } from "ai";
+import { z } from "zod";
 import type { UserDbServer } from "../user-db/user-db-server";
 
 type UserDbStub = DurableObjectStub<UserDbServer>;
@@ -31,18 +32,41 @@ const PROPOSE_DESCRIPTION = [
   `At most ${MAX_PROPOSAL_ROWS} rows: propose a longer source in batches, the next one after the user approves the current one.`,
 ].join("\n");
 
-export function createProposalTools(getStub: () => Promise<UserDbStub>) {
+const CLOSE_DESCRIPTION = [
+  "Close a proposal the user settled in a message instead of on its card, so they can't import it again.",
+  "imported: they told you to import it and you have written the rows. discarded: they no longer want it.",
+  "Not needed after they approve the card, or when a new proposeTransactions call replaces it.",
+].join("\n");
+
+export function createProposalTools(getStub: () => Promise<UserDbStub>, conversationId: string) {
   return {
     proposeTransactions: tool({
       description: PROPOSE_DESCRIPTION,
       inputSchema: ProposeTransactionsInputSchema,
       execute: async (input) => {
         const duplicateIds = input.rows.flatMap((row) => (row.duplicateOf ? [row.duplicateOf] : []));
-        const result = buildProposal(input, await loadContext(await getStub(), duplicateIds));
+        const stub = await getStub();
+        const result = buildProposal(input, await loadContext(stub, duplicateIds));
         if (!result.ok) throw new Error(result.errors.join("\n"));
+        await stub.createProposal({ id: result.proposal.proposalId, conversationId });
         return result.proposal;
       },
       toModelOutput: ({ output }) => ({ type: "json" as const, value: proposalModelOutput(output) }),
+    }),
+    closeProposal: tool({
+      description: CLOSE_DESCRIPTION,
+      inputSchema: z.object({
+        proposalId: z.string().min(1),
+        outcome: z.enum(["imported", "discarded"]),
+      }),
+      execute: async ({ proposalId, outcome }) => {
+        const status = outcome === "imported" ? "approved" : "dismissed";
+        const stub = await getStub();
+        if (!(await stub.setProposalStatus({ id: proposalId, conversationId, status }))) {
+          throw new Error(`No proposal with id "${proposalId}" in this conversation.`);
+        }
+        return { closed: true };
+      },
     }),
   };
 }

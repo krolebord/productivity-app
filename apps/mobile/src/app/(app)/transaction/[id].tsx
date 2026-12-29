@@ -46,7 +46,7 @@ import { IconButton } from "../../../components/ui/icon-button";
 import { Input } from "../../../components/ui/input";
 import { ColorDot, SelectSheet } from "../../../components/ui/select-sheet";
 import { IMPORTANCE_STYLE, parseAmountInput, TRANSACTION_TYPE_STYLE } from "../../../lib/finance";
-import { type ProposalRowEditing, useProposalRowEditing } from "../../../lib/proposal-edits";
+import { type ProposalRowEditing, useProposalRowEditing } from "../../../lib/proposal-row-editing";
 import { cn } from "../../../lib/utils";
 
 const DEFAULT_IMPORTANCE: ImportanceTier = "flexible";

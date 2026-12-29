@@ -29,7 +29,11 @@ import {
   resolveAssistantReasoningEffort,
 } from "@productivity/core/agent/models";
 import { CONTEXT_SUMMARY_TOOL_NAME } from "@productivity/core/agent/tool-messages";
-import { describeProposalSnapshot, type ProposalSnapshot } from "@productivity/core/agent/transaction-proposal";
+import {
+  describeProposalSnapshot,
+  openProposalReminder,
+  type ProposalSnapshot,
+} from "@productivity/core/agent/transaction-proposal";
 import { TransactionRefsSpecSchema } from "@productivity/core/agent/transactions-spec";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES } from "@productivity/core/agent/uploads";
 import {
@@ -615,7 +619,7 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
     // Persist the user row and turnStatus before submitMessages. That call commits the
     // submission and may drain it from a schedule(0) alarm that interleaves with these
     // cross-DO writes. Re-submitting the same turnId upserts the row.
-    const { seq, timeZone } = await stub.appendUserTurn({
+    const appended = await stub.appendUserTurn({
       message: {
         id: input.turnId,
         conversationId,
@@ -630,7 +634,18 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
       },
       title,
       reasoningEffort: input.reasoningEffort ?? null,
+      proposal: input.proposalSnapshot
+        ? {
+            proposalId: input.proposalSnapshot.proposalId,
+            status: input.proposalSnapshot.status,
+            updatedAt: input.proposalSnapshot.updatedAt,
+          }
+        : null,
     });
+    if (!appended) {
+      return { error: { code: "BAD_REQUEST", message: "These transactions were already approved." } };
+    }
+    const { seq, timeZone, openProposalId } = appended;
     this.turnNextSeq = seq + 1;
     this.setState({ ...this.state, nextSeq: this.turnNextSeq });
 
@@ -639,6 +654,7 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
       uploaded,
       sentAtPrompt(now, timeZone),
       input.proposalSnapshot ? describeProposalSnapshot(input.proposalSnapshot) : "",
+      openProposalId ? openProposalReminder(openProposalId) : "",
     );
 
     try {
@@ -649,6 +665,10 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
       return { accepted: submission.accepted };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      const { proposalSnapshot } = input;
+      if (proposalSnapshot?.status === "approved") {
+        await stub.setProposalStatus({ id: proposalSnapshot.proposalId, conversationId, status: "open" });
+      }
       await stub.updateConversation(conversationId, { turnStatus: "error", turnError: message });
       throw error;
     }
@@ -852,7 +872,7 @@ export class AssistantAgent extends Think<Env, AssistantUsageState> {
     return {
       ...dbTools,
       ...createWebTools(this.env.TAVILY_API_KEY),
-      ...createProposalTools(() => this.getUserDbStub()),
+      ...createProposalTools(() => this.getUserDbStub(), this.getConversationId()),
       ...createAskUserTools(() => this.getUserDbStub()),
       remember: tool({
         description: [

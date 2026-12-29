@@ -1,3 +1,5 @@
+import { PROPOSAL_TOOL_NAME, parseProposal } from "@productivity/core/agent/proposal-edits";
+import type { ProposalSnapshot, ProposalStatus } from "@productivity/core/agent/transaction-proposal";
 import { DASHBOARD_SETTINGS_DEFAULTS, DASHBOARD_SETTINGS_ID } from "@productivity/core/dashboard-settings-defaults";
 import { type ConversationItem, syncDbSchema, type UserSyncDbSchema } from "@productivity/core/user-db/migrations";
 import {
@@ -400,14 +402,18 @@ export class UserDbServer extends Server<Env> {
 
   /**
    * Appends the user message at the next seq and marks the turn running. An empty title and a
-   * null reasoningEffort leave those unchanged.
+   * null reasoningEffort leave those unchanged. Writes nothing and returns null when the message
+   * approves a proposal that already was, e.g. on another device.
    */
   async appendUserTurn(input: {
     message: Omit<ConversationMessageSnapshot, "seq">;
     title: string;
     reasoningEffort: string | null;
-  }): Promise<{ seq: number; timeZone: string }> {
+    proposal: Pick<ProposalSnapshot, "proposalId" | "status" | "updatedAt"> | null;
+  }): Promise<{ seq: number; timeZone: string; openProposalId: string | null } | null> {
     const { conversationId } = input.message;
+    // Before the message: clients unlock the card once they see it.
+    if (input.proposal && !this.recordSentProposal(input.proposal)) return null;
     const seq = this.getMaxConversationMessageSeq(conversationId) + 1;
     await this.upsertConversationMessages([{ ...input.message, seq }]);
     await this.updateConversation(conversationId, {
@@ -416,7 +422,76 @@ export class UserDbServer extends Server<Env> {
       ...(input.title ? { title: input.title } : {}),
       ...(input.reasoningEffort ? { reasoningEffort: input.reasoningEffort } : {}),
     });
-    return { seq, timeZone: this.getTimeZone() ?? "" };
+    return { seq, timeZone: this.getTimeZone() ?? "", openProposalId: this.getOpenProposalId(conversationId) };
+  }
+
+  /** The conversation's latest proposal, unless it was approved or dismissed; earlier ones were replaced by it. */
+  private getOpenProposalId(conversationId: string): string | null {
+    const [message] = this.syncDb.executeKysely((q) =>
+      q
+        .selectFrom("conversation_message")
+        .select("data")
+        .where("conversationId", "=", conversationId)
+        .where("toolName", "=", PROPOSAL_TOOL_NAME)
+        .where("toolState", "=", "done")
+        .orderBy("seq", "desc")
+        .limit(1),
+    ).rows;
+    const proposalId = message && parseProposal(message.data)?.proposalId;
+    if (!proposalId) return null;
+    const [row] = this.syncDb.executeKysely((q) =>
+      q.selectFrom("transaction_proposal").select("id").where("id", "=", proposalId).where("status", "=", "open"),
+    ).rows;
+    return row?.id ?? null;
+  }
+
+  async createProposal(input: { id: string; conversationId: string }): Promise<void> {
+    const now = Date.now();
+    this.syncDb.applyEvent({
+      type: "item-created",
+      dataset: "_transaction_proposal",
+      item_id: input.id,
+      payload: { ...input, status: "open", rowEdits: "{}", updatedAt: now, seenUpdatedAt: now },
+    });
+  }
+
+  /** False when the conversation has no such proposal. */
+  async setProposalStatus(input: { id: string; conversationId: string; status: ProposalStatus }): Promise<boolean> {
+    const [row] = this.syncDb.executeKysely((q) =>
+      q
+        .selectFrom("transaction_proposal")
+        .select("id")
+        .where("id", "=", input.id)
+        .where("conversationId", "=", input.conversationId),
+    ).rows;
+    if (!row) return false;
+    this.syncDb.executeKysely((q) =>
+      q.updateTable("transaction_proposal").set({ status: input.status }).where("id", "=", input.id),
+    );
+    return true;
+  }
+
+  /** Marks the version sent with a message as seen; false when it approves an already approved proposal. */
+  private recordSentProposal({
+    proposalId,
+    status,
+    updatedAt,
+  }: Pick<ProposalSnapshot, "proposalId" | "status" | "updatedAt">): boolean {
+    const [row] = this.syncDb.executeKysely((q) =>
+      q.selectFrom("transaction_proposal").select("status").where("id", "=", proposalId),
+    ).rows;
+    if (!row) return true;
+    if (status === "approved" && row.status === "approved") return false;
+    this.syncDb.executeKysely((q) =>
+      q
+        .updateTable("transaction_proposal")
+        .set({
+          ...(status === "open" ? {} : { status }),
+          ...(updatedAt === undefined ? {} : { seenUpdatedAt: updatedAt }),
+        })
+        .where("id", "=", proposalId),
+    );
+    return true;
   }
 
   /** Undefined when the settings row does not exist yet. */
@@ -463,7 +538,8 @@ export class UserDbServer extends Server<Env> {
   }
 
   // Synced schema has no FKs; delete through the CRDT view so each row emits item-deleted.
-  private deleteConversationMessages(conversationId: string): void {
+  private deleteConversationRows(conversationId: string): void {
+    this.syncDb.executeKysely((q) => q.deleteFrom("transaction_proposal").where("conversationId", "=", conversationId));
     this.syncDb.executeKysely((q) => q.deleteFrom("conversation_message").where("conversationId", "=", conversationId));
   }
 
@@ -497,7 +573,7 @@ export class UserDbServer extends Server<Env> {
     }
 
     if (event.type === "item-deleted" && event.dataset === "_conversation") {
-      this.deleteConversationMessages(event.item_id);
+      this.deleteConversationRows(event.item_id);
       // Conversation agents are named `${userDbName}:${conversationId}` — wipe the orphaned DO.
       await this.jobRuntime.schedule(cleanupConversationAgentJob, {
         input: { agentName: `${this.name}:${event.item_id}` },

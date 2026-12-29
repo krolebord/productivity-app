@@ -1,5 +1,6 @@
 import { formatBalance } from "../currency/format";
 import { formatShortDate } from "../date-time";
+import type { TransactionProposalItem } from "../user-db/migrations";
 import { groupProposalRows } from "./proposal-groups";
 import { parseToolData } from "./tool-messages";
 import {
@@ -18,68 +19,46 @@ import {
   TransactionProposalSchema,
 } from "./transaction-proposal";
 
-// The user's work in a proposal card, kept on the device (web: localStorage, mobile: a file).
-// Both apps keep a `byProposal` record of these entries and update it through the helpers below.
-
 export const PROPOSAL_TOOL_NAME = "proposeTransactions";
 
-/** Entries untouched for this long are dropped when the store loads. */
-export const PROPOSAL_EDITS_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
-
+/** The user's work in a proposal card, from its synced `transaction_proposal` row. */
 export type ProposalEntry = {
   rows: Record<string, ProposalRowEdit>;
-  status: ProposalStatus;
+  /** "closed": the proposal has no row, so it can't be edited or imported. */
+  status: ProposalStatus | "closed";
   updatedAt: number;
-  sentAt?: number;
+  /** `updatedAt` of the version the agent last saw. */
+  seenUpdatedAt: number;
 };
 
-export type ProposalEntries = Record<string, ProposalEntry>;
+const CLOSED_ENTRY: ProposalEntry = { rows: {}, status: "closed", updatedAt: 0, seenUpdatedAt: 0 };
 
-const EMPTY_ENTRY: ProposalEntry = { rows: {}, status: "open", updatedAt: 0 };
-
-export function proposalEntry(byProposal: ProposalEntries, proposalId: string): ProposalEntry {
-  return byProposal[proposalId] ?? EMPTY_ENTRY;
-}
-
-export function withRowEdit(
-  entry: ProposalEntry,
-  rowId: string,
-  update: (edit: ProposalRowEdit) => ProposalRowEdit,
-  now = Date.now(),
+export function proposalEntry(
+  row: Pick<TransactionProposalItem, "status" | "rowEdits" | "updatedAt" | "seenUpdatedAt"> | undefined,
 ): ProposalEntry {
-  return { ...entry, rows: { ...entry.rows, [rowId]: update(entry.rows[rowId] ?? { id: rowId }) }, updatedAt: now };
-}
-
-export function withStatus(entry: ProposalEntry, status: ProposalStatus, now = Date.now()): ProposalEntry {
-  return { ...entry, status, updatedAt: now };
-}
-
-export function withSent(entry: ProposalEntry, now = Date.now()): ProposalEntry {
-  return { ...entry, sentAt: now };
-}
-
-export function pruneProposalEntries(byProposal: ProposalEntries, now = Date.now()): ProposalEntries {
-  const cutoff = now - PROPOSAL_EDITS_KEEP_MS;
-  return Object.fromEntries(Object.entries(byProposal).filter(([, entry]) => entry.updatedAt > cutoff));
+  if (!row) return CLOSED_ENTRY;
+  return {
+    rows: (parseToolData(row.rowEdits) ?? {}) as ProposalEntry["rows"],
+    status: row.status,
+    updatedAt: row.updatedAt,
+    seenUpdatedAt: row.seenUpdatedAt,
+  };
 }
 
 export function effectiveRows(proposal: TransactionProposal, entry: ProposalEntry): EffectiveProposalRow[] {
   return applyProposalEdits(proposal, Object.values(entry.rows));
 }
 
-function hasUnsentChanges(entry: ProposalEntry) {
-  return entry.updatedAt > (entry.sentAt ?? 0);
-}
-
-/** The snapshot a message carries: only when the card changed since the last one was sent, or with a new status. */
+/** The snapshot a message carries: only when the agent hasn't seen this version of the card, or with a new status. */
 export function pendingProposalSnapshot(
-  proposal: TransactionProposal | null,
+  proposal: TransactionProposal,
   entry: ProposalEntry,
   status?: ProposalStatus,
 ): ProposalSnapshot | null {
-  if (!proposal) return null;
-  if (!status && !hasUnsentChanges(entry)) return null;
-  return proposalSnapshot(proposal, effectiveRows(proposal, entry), status ?? entry.status);
+  if (entry.status === "closed") return null;
+  // Compared for equality, not order: another device's clock may run behind.
+  if (!status && entry.updatedAt === entry.seenUpdatedAt) return null;
+  return proposalSnapshot(proposal, effectiveRows(proposal, entry), status ?? entry.status, entry.updatedAt);
 }
 
 // --- Row edits ---

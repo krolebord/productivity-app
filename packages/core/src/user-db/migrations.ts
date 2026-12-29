@@ -491,6 +491,18 @@ const migrations = createMigrations((b) => ({
       defaultValue: null,
     }),
   ],
+  31: [
+    b.createTable("_transaction_proposal", (table) =>
+      table
+        .addColumn("id", "text", (col) => col.primaryKey().notNull())
+        .addColumn("tombstone", "boolean", (col) => col.notNull().defaultTo(false))
+        .addColumn("conversationId", "text", (col) => col.notNull())
+        .addColumn("status", "text", (col) => col.notNull().defaultTo("open"))
+        .addColumn("rowEdits", "text", (col) => col.notNull().defaultTo("{}"))
+        .addColumn("updatedAt", "integer", (col) => col.notNull())
+        .addColumn("seenUpdatedAt", "integer", (col) => col.notNull()),
+    ),
+  ],
 }));
 
 export const MEMORY_INJECTION_LIMIT = 50;
@@ -677,6 +689,21 @@ export const syncDbSchema = defineSyncSchema({
         { ai: "read-only", writes: "server", exportImport: "ignore" },
       )
       .describe("UI projection of the assistant transcript."),
+    // The proposal itself is in its conversation_message; clients write this row's edits and
+    // dismissal, the server creates it, records approvals and sets seenUpdatedAt to the
+    // updatedAt the assistant last saw.
+    transaction_proposal: t
+      .table(
+        {
+          conversationId: t.text(),
+          status: t.enum(["open", "approved", "dismissed"]).default("open"),
+          rowEdits: t.text().default("{}"),
+          updatedAt: t.integer(),
+          seenUpdatedAt: t.integer(),
+        },
+        { ai: "read-only", exportImport: "ignore" },
+      )
+      .describe("The user's work in proposeTransactions cards."),
     memory: t
       .table({
         content: t.text().describe("Short, durable user fact or preference."),
@@ -852,6 +879,7 @@ export type AccountItem = typeof syncDbSchema.tables.account.$row;
 export type TransactionEntryItem = typeof syncDbSchema.tables.transaction_entry.$row;
 export type ConversationItem = typeof syncDbSchema.tables.conversation.$row;
 export type ConversationMessageItem = typeof syncDbSchema.tables.conversation_message.$row;
+export type TransactionProposalItem = typeof syncDbSchema.tables.transaction_proposal.$row;
 export type ConversationTurnStatus = ConversationItem["turnStatus"];
 export type MemoryItem = typeof syncDbSchema.tables.memory.$row;
 export type SkillItem = typeof syncDbSchema.tables.skill.$row;

@@ -83,6 +83,8 @@ export const ProposalSnapshotSchema = z.object({
   proposalId: z.string().min(1),
   status: z.enum(PROPOSAL_STATUSES),
   rows: z.array(ProposalSnapshotRowSchema).max(MAX_PROPOSAL_ROWS),
+  /** The card version the rows come from; omitted by clients from before cards were synced. */
+  updatedAt: z.number().int().optional(),
 });
 export type ProposalSnapshot = z.infer<typeof ProposalSnapshotSchema>;
 
@@ -362,8 +364,9 @@ export function proposalSnapshot(
   proposal: TransactionProposal,
   rows: readonly EffectiveProposalRow[],
   status: ProposalStatus,
+  updatedAt?: number,
 ): ProposalSnapshot {
-  return { proposalId: proposal.proposalId, status, rows: rows.map(snapshotRow) };
+  return { proposalId: proposal.proposalId, status, rows: rows.map(snapshotRow), updatedAt };
 }
 
 /** Drops empty fields so each row costs the model only what it says. */
@@ -374,6 +377,11 @@ function compactRow(row: ProposalSnapshotRow) {
 /** What the model reads back from proposeTransactions: the rows exactly as the card shows them. */
 export function proposalModelOutput(proposal: TransactionProposal) {
   return { proposalId: proposal.proposalId, shownToUser: true, rows: proposal.rows.map(snapshotRow).map(compactRow) };
+}
+
+/** The note the model reads next to each message sent while the chat's latest proposal is open. */
+export function openProposalReminder(proposalId: string): string {
+  return `Transaction proposal ${proposalId} is still open on its card. If this message tells you to import it, write its rows and then call closeProposal with outcome "imported"; if it tells you to drop it, call closeProposal with outcome "discarded".`;
 }
 
 /** The note the model reads next to the user's message when the card changed. */

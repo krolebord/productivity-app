@@ -27,6 +27,7 @@ import {
   useConversations,
   useConversationTail,
 } from "@productivity/core/data/conversations";
+import { readPendingProposalSnapshot, useProposalEntry } from "@productivity/core/data/proposals";
 import { isSubmitLockHolding, type SubmitLock } from "@productivity/core/submit-lock";
 import { useDb } from "@productivity/core/user-db/db-context";
 import type { ConversationItem, ConversationMessageItem } from "@productivity/core/user-db/migrations";
@@ -88,12 +89,6 @@ import {
 } from "../../lib/assistant-chats";
 import { type PickedFile, pickDocuments, pickImages, toUploadFile } from "../../lib/assistant-uploads";
 import { setPreference, usePreference } from "../../lib/preferences";
-import {
-  markProposalSent,
-  pendingProposalSnapshot,
-  setProposalStatus,
-  useProposalEntry,
-} from "../../lib/proposal-edits";
 import { useConnectionBanner } from "../../lib/use-connection-banner";
 import { cn } from "../../lib/utils";
 
@@ -339,7 +334,7 @@ function Chat({
   const proposalData = proposalIndex >= 0 ? messages[proposalIndex].data : null;
   const proposal = useMemo(() => (proposalData ? parseProposal(proposalData) : null), [proposalData]);
   const pendingQuestion = useMemo(() => pendingAskUser([...messages].reverse()), [messages]);
-  const proposalOpen = useProposalEntry(proposal?.proposalId ?? "").status === "open" && proposal !== null;
+  const proposalEntry = useProposalEntry(proposal?.proposalId ?? "");
 
   // From the Import tap until the agent's turn ends, so the card can say "Importing…".
   const [proposalImport, setImport] = useState<{ proposalId: string; started: boolean; failed: boolean } | null>(null);
@@ -349,6 +344,8 @@ function Chat({
     else if (!isWorking && proposalImport.started)
       setImport(conversation?.turnStatus === "error" ? { ...proposalImport, failed: true } : null);
   }, [isWorking, proposalImport, conversation?.turnStatus]);
+  const importingProposalId = proposalImport && !proposalImport.failed ? proposalImport.proposalId : null;
+  const proposalOpen = proposalEntry.status === "open" && importingProposalId !== proposal?.proposalId;
 
   // Drop the lock once the turn has moved past it, so the next send starts clean.
   useEffect(() => {
@@ -423,7 +420,7 @@ function Chat({
     setAssistantFiles(conversationId, []);
     inputRef.current?.clear();
 
-    const sentOk = await sendTurn(text, sentFiles, pendingProposalSnapshot(proposal));
+    const sentOk = await sendTurn(text, sentFiles, readPendingProposalSnapshot(db.db, proposal));
     if (!sentOk) {
       // Give the message back unless something new was typed in the meantime.
       setAssistantDraft(conversationId, (current) => current || sent);
@@ -467,32 +464,27 @@ function Chat({
       if (error) setRpcError(rpcErrorMessage(error));
       return false;
     }
-    if (snapshot) markProposalSent(snapshot.proposalId);
     return true;
   };
 
   const answerQuestions = async (text: string) => {
     if (offline || isRunning || isLockHolding(getAssistantChat(conversationId).lock)) return false;
-    return sendTurn(text, [], pendingProposalSnapshot(proposal));
+    return sendTurn(text, [], readPendingProposalSnapshot(db.db, proposal));
   };
   const askFlow = useAskUserFlow(pendingQuestion, answerQuestions);
 
   const approveProposal = async (approved: TransactionProposal) => {
     if (offline || isRunning || isLockHolding(getAssistantChat(conversationId).lock)) return;
-    const snapshot = pendingProposalSnapshot(approved, "approved");
+    const snapshot = readPendingProposalSnapshot(db.db, approved, "approved");
     const count = snapshot?.rows.filter((row) => row.included).length ?? 0;
     if (!snapshot || count === 0) return;
-    setProposalStatus(approved.proposalId, "approved");
     setImport({ proposalId: approved.proposalId, started: false, failed: false });
     const sentOk = await sendTurn(
       `Approved - import ${count === 1 ? "this transaction" : `these ${count} transactions`}.`,
       [],
       snapshot,
     );
-    if (!sentOk) {
-      setProposalStatus(approved.proposalId, "open");
-      setImport(null);
-    }
+    if (!sentOk) setImport(null);
   };
 
   const registerTarget = (key: string, view: ViewInstance | null) => {
@@ -561,7 +553,7 @@ function Chat({
         latestProposalId: proposal?.proposalId ?? null,
         busy: isWorking,
         approveProposal,
-        importingProposalId: proposalImport && !proposalImport.failed ? proposalImport.proposalId : null,
+        importingProposalId,
         failedImportProposalId: proposalImport?.failed ? proposalImport.proposalId : null,
         registerTarget,
       }}

@@ -24,7 +24,7 @@ import {
   preferredConversationReasoningEffort,
   resolveAssistantModelId,
 } from "@productivity/core/agent/models";
-import { latestProposal, PROPOSAL_TOOL_NAME, proposalEntry } from "@productivity/core/agent/proposal-edits";
+import { latestProposal, PROPOSAL_TOOL_NAME } from "@productivity/core/agent/proposal-edits";
 import {
   assistantDownloadPath,
   downloadFileFromData,
@@ -54,6 +54,7 @@ import {
   useConversationMessages,
   useConversations,
 } from "@productivity/core/data/conversations";
+import { readPendingProposalSnapshot, useProposalEntry } from "@productivity/core/data/proposals";
 import { markSkillUsed, useActiveSkills, useSkill } from "@productivity/core/data/skills";
 import {
   isSubmitLockHolding,
@@ -110,7 +111,6 @@ import { ProposalComposerBar } from "@/components/assistant/proposal-composer-ba
 import { ReplyLink } from "@/components/assistant/reply-link";
 import { useAssistantStore } from "@/lib/assistant-store";
 import { useAuth } from "@/lib/auth-client";
-import { pendingProposalSnapshot, useProposalEditsStore } from "@/lib/proposal-edits-store";
 import { useAssistantNavigation } from "@/lib/use-assistant-navigation";
 import { useAssistantSurface, useIsAssistantPage } from "@/lib/use-assistant-surface";
 import { useBottomInset } from "@/lib/use-bottom-inset";
@@ -1152,10 +1152,8 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
   const messages = useConversationMessages(conversationId);
   const groups = groupMessageRows(messages);
   const proposal = useMemo(() => latestProposal(messages), [messages]);
-  const proposalOpen = useProposalEditsStore(
-    (state) => proposal !== null && proposalEntry(state.byProposal, proposal.proposalId).status === "open",
-  );
   const proposalId = proposal?.proposalId ?? null;
+  const proposalEntry = useProposalEntry(proposalId ?? "");
   const pendingQuestion = useMemo(() => pendingAskUser(messages), [messages]);
   const askFlow = useAskUserFlow(pendingQuestion, answerQuestions);
 
@@ -1208,6 +1206,9 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
     else if (!isWorking && proposalImport.started)
       setImport(conversation?.turnStatus === "error" ? { ...proposalImport, failed: true } : null);
   }, [isWorking, proposalImport, conversation?.turnStatus]);
+  const importingProposalId = proposalImport && !proposalImport.failed ? proposalImport.proposalId : null;
+  const proposalOpen = proposalEntry.status === "open" && importingProposalId !== proposalId;
+
   function warmAgent() {
     if (!isWorking) warmAssistantAgent(conversationId);
   }
@@ -1241,19 +1242,17 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
     void sendTurn({
       text,
       files: selectedFiles,
-      proposalSnapshot: pendingProposalSnapshot(proposal),
+      proposalSnapshot: readPendingProposalSnapshot(db.db, proposal),
       fromComposer: true,
     });
   }
 
   async function approveProposal(approved: TransactionProposal) {
     if (isWorking || useAssistantStore.getState().submitLocks[conversationId]) return;
-    const snapshot = pendingProposalSnapshot(approved, "approved");
+    const snapshot = readPendingProposalSnapshot(db.db, approved, "approved");
     if (!snapshot) return;
     const count = snapshot.rows.filter((row) => row.included).length;
     if (count === 0) return;
-    const { setStatus } = useProposalEditsStore.getState();
-    setStatus(approved.proposalId, "approved");
     setImport({ proposalId: approved.proposalId, started: false, failed: false });
     const sent = await sendTurn({
       text: `Approved - import ${count === 1 ? "this transaction" : `these ${count} transactions`}.`,
@@ -1261,15 +1260,17 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
       proposalSnapshot: snapshot,
       fromComposer: false,
     });
-    if (!sent) {
-      setStatus(approved.proposalId, "open");
-      setImport(null);
-    }
+    if (!sent) setImport(null);
   }
 
   async function answerQuestions(text: string) {
     if (isWorking || useAssistantStore.getState().submitLocks[conversationId]) return false;
-    return sendTurn({ text, files: [], proposalSnapshot: pendingProposalSnapshot(proposal), fromComposer: false });
+    return sendTurn({
+      text,
+      files: [],
+      proposalSnapshot: readPendingProposalSnapshot(db.db, proposal),
+      fromComposer: false,
+    });
   }
 
   function sendTurn({
@@ -1309,7 +1310,6 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
         setInput("");
         setSelectedFiles([]);
       }
-      if (proposalSnapshot) useProposalEditsStore.getState().markSent(proposalSnapshot.proposalId);
       settle(true);
     };
     const onError = (error: unknown) => {
@@ -1592,7 +1592,7 @@ function ConversationChat({ target }: { target: ConversationTarget }) {
         latestProposalId: proposalId,
         busy: isWorking,
         approveProposal,
-        importingProposalId: proposalImport && !proposalImport.failed ? proposalImport.proposalId : null,
+        importingProposalId,
         failedImportProposalId: proposalImport?.failed ? proposalImport.proposalId : null,
       }}
     >

@@ -4,7 +4,6 @@ import {
   nextFlaggedRow,
   parseProposal,
   proposalDateRange,
-  proposalEntry,
   revertedRowEdit,
   rowFields,
   savedRowEdit,
@@ -23,8 +22,15 @@ import {
 } from "@productivity/core/agent/transaction-proposal";
 import { formatBalance } from "@productivity/core/currency/format";
 import { useAccounts } from "@productivity/core/data/accounts";
+import {
+  editProposalRow,
+  getProposalEntry,
+  setProposalStatus,
+  useProposalEntry,
+} from "@productivity/core/data/proposals";
 import { useTransactionsByIds } from "@productivity/core/data/transactions";
 import { formatShortDate } from "@productivity/core/date-time";
+import { useDb } from "@productivity/core/user-db/db-context";
 import { CheckCircle2, ChevronDown, CircleAlert, Sparkles, Undo2 } from "lucide-react";
 import { Fragment, useContext, useMemo, useState } from "react";
 import { type TransactionDialogProposalRow, useTransactionDialogStore } from "@/components/transaction-dialog";
@@ -32,13 +38,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Spinner } from "@/components/ui/spinner";
 import { IMPORTANCE_STYLE, TRANSACTION_TYPE_STYLE } from "@/lib/finance-ui";
-import { useProposalEditsStore } from "@/lib/proposal-edits-store";
 import { cn } from "@/lib/utils";
 import { ProposalChatContext, proposalElementId, proposalRowElementId } from "./proposal-chat-context";
-
-function currentRows(proposal: TransactionProposal) {
-  return effectiveRows(proposal, proposalEntry(useProposalEditsStore.getState().byProposal, proposal.proposalId));
-}
 
 export default function TransactionProposalCard({ data }: { data: string }) {
   const proposal = useMemo(() => parseProposal(data), [data]);
@@ -55,9 +56,8 @@ export default function TransactionProposalCard({ data }: { data: string }) {
 
 function ProposalCard({ proposal }: { proposal: TransactionProposal }) {
   const { latestProposalId, busy, importingProposalId, failedImportProposalId } = useContext(ProposalChatContext);
-  const entry = useProposalEditsStore((state) => proposalEntry(state.byProposal, proposal.proposalId));
-  const editRow = useProposalEditsStore((state) => state.editRow);
-  const setStatus = useProposalEditsStore((state) => state.setStatus);
+  const { db } = useDb();
+  const entry = useProposalEntry(proposal.proposalId);
   const openProposalRow = useTransactionDialogStore((state) => state.openProposalRow);
   const closeDialog = useTransactionDialogStore((state) => state.close);
   const accounts = useAccounts();
@@ -71,10 +71,11 @@ function ProposalCard({ proposal }: { proposal: TransactionProposal }) {
   const duplicatesById = new Map(duplicates.map((row) => [row.id, row]));
   const accountById = new Map(accounts.map((account) => [account.id, account]));
 
-  const approved = entry.status === "approved";
+  // The server records the approval, so it reaches the entry a moment after the import starts.
+  const approved = entry.status === "approved" || importingProposalId === proposal.proposalId;
   const dismissed = entry.status === "dismissed";
-  const replaced = entry.status === "open" && latestProposalId !== proposal.proposalId;
-  const closed = approved || dismissed || replaced;
+  const replaced = !approved && entry.status === "open" && latestProposalId !== proposal.proposalId;
+  const closed = approved || entry.status !== "open" || replaced;
   const editable = !closed && !busy;
 
   const includedCount = rows.filter((row) => row.included).length;
@@ -87,25 +88,25 @@ function ProposalCard({ proposal }: { proposal: TransactionProposal }) {
     : `${groups.length} accounts`;
 
   function answer(row: EffectiveProposalRow, option: ProposalFlagOption) {
-    editRow(proposal.proposalId, row.id, (edit) => answeredRowEdit(edit, option));
+    editProposalRow(db, proposal.proposalId, row.id, (edit) => answeredRowEdit(edit, option));
   }
 
   function revert(row: EffectiveProposalRow) {
-    editRow(proposal.proposalId, row.id, revertedRowEdit);
+    editProposalRow(db, proposal.proposalId, row.id, revertedRowEdit);
   }
 
   function setIncluded(row: EffectiveProposalRow, included: boolean) {
-    editRow(proposal.proposalId, row.id, (edit) => ({ ...edit, included }));
+    editProposalRow(db, proposal.proposalId, row.id, (edit) => ({ ...edit, included }));
   }
 
   function save(row: EffectiveProposalRow, values: ProposalRowFields) {
     const base = baseById.get(row.id);
     if (!base) return;
-    editRow(proposal.proposalId, row.id, (edit) => savedRowEdit(edit, base, values));
+    editProposalRow(db, proposal.proposalId, row.id, (edit) => savedRowEdit(edit, base, values));
   }
 
   function nextFlagged(afterId: string) {
-    return nextFlaggedRow(currentRows(proposal), afterId);
+    return nextFlaggedRow(effectiveRows(proposal, getProposalEntry(db, proposal.proposalId)), afterId);
   }
 
   function openRow(row: EffectiveProposalRow) {
@@ -127,16 +128,13 @@ function ProposalCard({ proposal }: { proposal: TransactionProposal }) {
     openProposalRow(dialogRow);
   }
 
-  const collapsible = dismissed || replaced;
+  const collapsible = closed && !approved;
   const showRows = !collapsible || expanded;
 
   return (
     <figure
       id={proposalElementId(proposal.proposalId)}
-      className={cn(
-        "w-full scroll-mt-3 overflow-hidden rounded-lg border bg-card",
-        (dismissed || replaced) && "opacity-70",
-      )}
+      className={cn("w-full scroll-mt-3 overflow-hidden rounded-lg border bg-card", collapsible && "opacity-70")}
     >
       <figcaption className={cn("flex items-center gap-3 px-4 py-2.5", showRows && "border-b")}>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -161,6 +159,8 @@ function ProposalCard({ proposal }: { proposal: TransactionProposal }) {
               `Discarded · ${transactionCount}`
             ) : replaced ? (
               `Replaced by an updated proposal below · ${transactionCount}`
+            ) : closed ? (
+              `No longer open · ${transactionCount}`
             ) : (
               [accountsCaption, range].filter(Boolean).join(" · ")
             )}
@@ -172,7 +172,7 @@ function ProposalCard({ proposal }: { proposal: TransactionProposal }) {
             size="sm"
             variant="outline"
             disabled={busy}
-            onClick={() => setStatus(proposal.proposalId, "open")}
+            onClick={() => setProposalStatus(db, proposal.proposalId, "open")}
           >
             Reopen
           </Button>
