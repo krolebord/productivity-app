@@ -24,10 +24,10 @@ describe("default model", () => {
     expect(resolveAssistantModelId("meta/muse-spark-1.3-contributor")).toBe("meta/muse-ember-1.1");
   });
 
-  it("prefers Google for Muse Ember, with Meta as the backup", () => {
+  it("serves Muse Ember from Google only", () => {
     for (const id of ["meta/muse-ember-1.1", "meta/muse-ember"] as const) {
       expect(assistantModelProviderRouting(id)).toEqual({
-        provider: { order: ["google-vertex/global", "meta"], allow_fallbacks: false },
+        provider: { order: ["google-vertex/global"], allow_fallbacks: false },
       });
     }
   });

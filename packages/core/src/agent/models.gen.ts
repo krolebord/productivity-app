@@ -30,8 +30,7 @@ export const ASSISTANT_MODELS = [
       "meta/muse-spark-1.3-contributor"
     ],
     providers: [
-      "google-vertex/global",
-      "meta"
+      "google-vertex/global"
     ]
   },
   {
@@ -129,8 +128,7 @@ export const ASSISTANT_MODELS = [
     reasoningEffort: "medium",
     selectable: false,
     providers: [
-      "google-vertex/global",
-      "meta"
+      "google-vertex/global"
     ]
   },
   {

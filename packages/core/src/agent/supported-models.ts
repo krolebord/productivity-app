@@ -44,8 +44,8 @@ export const SUPPORTED_MODELS = [
     default: true,
     reasoningEffort: "medium",
     aliases: ["meta/muse-spark-1.3-contributor"],
-    // Meta's own endpoint rejects some regions the Worker calls from, but only it reads PDFs. Azure drops them silently.
-    providers: ["google-vertex/global", "meta"],
+    // Meta rejects some regions the Worker calls from, and chats that reach it can get stuck there. Azure can't take images.
+    providers: ["google-vertex/global"],
   },
   {
     id: "deepseek/deepseek-v4.1-flash-1214",
@@ -61,7 +61,7 @@ export const SUPPORTED_MODELS = [
     name: "Muse Ember",
     reasoningEffort: "medium",
     selectable: false,
-    providers: ["google-vertex/global", "meta"],
+    providers: ["google-vertex/global"],
   },
   { id: "z-ai/glm-5.3-flash", name: "GLM 5.3 Flash", aliases: ["stealth/ox-alpha"], selectable: false },
   { id: "deepseek/deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash (0910)", selectable: false },
